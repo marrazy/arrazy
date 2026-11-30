@@ -30,6 +30,7 @@ PUBLIC_API_URL=http://127.0.0.1:8000/v1
 | Projects | `src/data/projects.ts` |
 | Colours, fonts, spacing | `src/styles/global.css` |
 | Sidebar menu | `NAV` in `src/config.ts` |
+| Tools (behind the login) | `src/pages/tools/`, with the login in `src/layouts/Tools.astro` |
 
 ## Add a post
 
@@ -84,6 +85,26 @@ The site only knows about photos listed in `src/data/photos.json`. To update it:
 
 Only new or changed photos are downloaded (to read their size), so syncing stays quick.
 Deleting a photo from R2 removes it from the site on the next sync.
+
+## Add a tool to /tools
+
+`/tools` is only for people with an account. There is no sign-up page.
+
+1. Make `src/pages/tools/<name>.astro` that wraps its content in `<Tools title="…">`.
+   The layout shows the login and keeps the content hidden until you are logged in.
+2. List it in the `tools` array in `src/pages/tools/index.astro`.
+3. Anyone can read the HTML of a static page, so keep private data and actions in the backend,
+   on routes that use `Depends(current_user)` from `api/routers/auth.py`. Call them with
+   `fetch(SITE.api + path, { credentials: "include" })` so the login cookie is sent.
+
+Make an account on the server (it asks for the password, at least 12 characters):
+
+```bash
+cd ~/deploy && docker compose exec -w /app/src backend python -m api.create_user friend@example.com
+```
+
+To test the login locally, use `PUBLIC_API_URL=http://localhost:8000/v1`, not `127.0.0.1`.
+The browser only sends the login cookie when both addresses use the same name.
 
 ## Add albums to Playlist
 
