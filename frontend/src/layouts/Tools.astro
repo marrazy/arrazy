@@ -70,13 +70,11 @@ const { title } = Astro.props;
     <noscript><p style="padding: 16px">This page needs JavaScript turned on.</p></noscript>
 
     <script>
-      import { SITE } from "../config";
+      import { api } from "../lib/tools";
 
       const $ = (id: string) => document.getElementById(id)!;
       const form = $("login-form") as HTMLFormElement;
       const msg = $("login-msg");
-      // The login is an HttpOnly cookie for api.arrazy.com, so it has to be sent on every call
-      const api = (path: string, init?: RequestInit) => fetch(SITE.api + path, { credentials: "include", ...init });
       const offline = "Could not reach the server. Try again in a moment.";
 
       function show(view: "checking" | "login" | "content") {
@@ -89,7 +87,9 @@ const { title } = Astro.props;
           const res = await api("/users/me");
           if (res.ok) {
             $("who").textContent = (await res.json()).email;
-            return show("content");
+            show("content");
+            // Tool pages listen for this to load their data
+            return document.dispatchEvent(new CustomEvent("tools:login"));
           }
         } catch {
           msg.textContent = offline;
@@ -138,12 +138,13 @@ const { title } = Astro.props;
       .login { width: 100%; max-width: 400px; margin: 8vh auto 0; }
       .login h1 { font-size: 24px; line-height: 1.15; font-weight: 500; }
       .msg:empty { display: none; }
-      input[type="email"], input[type="password"] {
+      input:not([type="checkbox"], [type="radio"]), select, textarea {
         width: 100%; height: 44px; padding: 0 12px; border-radius: 8px;
-        border: 1px solid var(--line); background: var(--card);
+        border: 1px solid var(--line); background: var(--card); font: inherit; color: inherit;
         transition: border-color 150ms var(--ease);
       }
-      input[type="email"]:focus, input[type="password"]:focus { border-color: rgba(23, 23, 23, 0.32); outline: none; }
+      textarea { height: auto; padding: 10px 12px; resize: vertical; }
+      :is(input, select, textarea):focus { border-color: rgba(23, 23, 23, 0.32); outline: none; }
       a.card { color: inherit; text-decoration: none; transition: background-color 150ms var(--ease); }
       a.card:hover { background: var(--raised); }
       @media (max-width: 600px) { #who { display: none; } }

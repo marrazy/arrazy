@@ -1,0 +1,458 @@
+---
+// Attendance log for PKL. Data lives in the backend (api/routers/attendance.py), per account.
+import Tools from "../../layouts/Tools.astro";
+
+const fields = [
+  ["nama", "Nama"],
+  ["perguruan_tinggi", "Perguruan Tinggi"],
+  ["nim", "NIM"],
+  ["nama_pembimbing", "Nama Pembimbing"],
+  ["email_pembimbing", "Email Pembimbing"],
+  ["direktorat", "Direktorat"],
+  ["fungsi", "Fungsi"],
+];
+---
+
+<Tools title="Attendance log">
+  <h1>Attendance log</h1>
+  <div class="row">
+    <button class="btn sm" id="open-profile" type="button">User information</button>
+    <button class="btn sm primary" id="open-export" type="button">Export</button>
+  </div>
+
+  <form class="card" id="entry-form">
+    <h2>New entry</h2>
+    <div class="field">
+      <label class="label" for="tanggal">Tanggal</label>
+      <div class="row">
+        <input class="grow" id="tanggal" type="date" required />
+        <button class="btn" id="now" type="button">Now</button>
+      </div>
+      <p class="small muted" id="time-note">Time 12:00</p>
+    </div>
+    <div class="field">
+      <label class="label" for="kegiatan">Kegiatan PKL</label>
+      <textarea id="kegiatan" rows="4" maxlength="2000" required></textarea>
+      <p class="small muted" id="words">0 / 100 words</p>
+    </div>
+    <p class="msg" id="entry-msg" role="alert"></p>
+    <button class="btn primary" type="submit">Submit</button>
+  </form>
+
+  <section class="card" aria-labelledby="list-title">
+    <div class="card-head">
+      <h2 id="list-title">Entries</h2>
+      <div class="row">
+        <select id="month" aria-label="Month"><option value="">All months</option></select>
+        <select id="sort" aria-label="Sort">
+          <option value="added">Newest added</option>
+          <option value="newest">Tanggal newest first</option>
+          <option value="oldest">Tanggal oldest first</option>
+        </select>
+      </div>
+    </div>
+    <div class="list" id="entries"></div>
+    <div class="row between">
+      <button class="btn sm" id="prev" type="button">Previous</button>
+      <span class="small muted" id="page-info"></span>
+      <button class="btn sm" id="next" type="button">Next</button>
+    </div>
+  </section>
+
+  <dialog id="profile-dialog" aria-labelledby="profile-title">
+    <form class="dialog-body" id="profile-form">
+      <h2 id="profile-title">User information</h2>
+      <p class="note">Only used for the header of the exported logbook.</p>
+      {
+        fields.map(([name, label]) => (
+          <label class="field">
+            <span class="label">{label}</span>
+            <input name={name} type={name === "email_pembimbing" ? "email" : "text"} maxlength="200" />
+          </label>
+        ))
+      }
+      <p class="msg" id="profile-msg" role="alert"></p>
+      <div class="row end">
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="entry-dialog" aria-labelledby="entry-title">
+    <div class="dialog-body" id="entry-view">
+      <h2 class="mono" id="entry-title"></h2>
+      <p class="full-text" id="entry-text"></p>
+      <p class="msg" id="view-msg" role="alert"></p>
+      <div class="row end">
+        <button class="btn" id="delete" type="button">Delete</button>
+        <button class="btn" id="edit" type="button">Edit</button>
+        <button class="btn primary" type="button" data-close>Close</button>
+      </div>
+    </div>
+    <form class="dialog-body" id="edit-form" hidden>
+      <h2>Edit entry</h2>
+      <label class="field">
+        <span class="label">Tanggal</span>
+        <input name="tanggal" type="datetime-local" required />
+      </label>
+      <label class="field">
+        <span class="label">Kegiatan PKL</span>
+        <textarea name="kegiatan" rows="6" maxlength="2000" required></textarea>
+      </label>
+      <p class="small muted" id="edit-words"></p>
+      <p class="msg" id="edit-msg" role="alert"></p>
+      <div class="row end">
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="export-dialog" aria-labelledby="export-title">
+    <div class="dialog-body">
+      <h2 id="export-title">Export to Excel</h2>
+      <p class="note">Check your information. It goes at the top of the logbook.</p>
+      <dl class="details" id="export-details"></dl>
+      <div><button class="btn sm" id="export-edit" type="button">Edit information</button></div>
+      <label class="field">
+        <span class="label">Month</span>
+        <select id="export-month"><option value="">All months</option></select>
+      </label>
+      <p class="msg" id="export-msg" role="alert"></p>
+      <div class="row end">
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button class="btn primary" id="download" type="button">Download</button>
+      </div>
+    </div>
+  </dialog>
+</Tools>
+
+<script>
+  import { api } from "../../lib/tools";
+
+  type Entry = { id: number; tanggal: string; kegiatan: string };
+  type Profile = Record<string, string>;
+  type Page = { items: Entry[]; total: number; page: number; pages: number };
+
+  const MAX_WORDS = 100;
+  const LABELS: Record<string, string> = {
+    nama: "Nama",
+    perguruan_tinggi: "Perguruan Tinggi",
+    nim: "NIM",
+    nama_pembimbing: "Nama Pembimbing",
+    email_pembimbing: "Email Pembimbing",
+    direktorat: "Direktorat",
+    fungsi: "Fungsi",
+  };
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
+  // "2026-11-03T09:15:00" -> "03/11/2026 09:15", the same as the Excel file
+  const showDate = (iso: string) => {
+    const [date, time] = iso.split("T");
+    const [y, m, d] = date.split("-");
+    return `${d}/${m}/${y} ${time.slice(0, 5)}`;
+  };
+  const monthName = (month: string) =>
+    new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+  async function call(path: string, init?: RequestInit) {
+    const res = await api("/attendance" + path, init).catch(() => {
+      throw new Error("Could not reach the server. Try again in a moment.");
+    });
+    if (res.status === 401) location.reload(); // the login ended, so show the login again
+    if (!res.ok) {
+      // FastAPI sends {"detail": "..."}, or a list of problems when the input is wrong
+      const detail = (await res.json().catch(() => null))?.detail;
+      const text = typeof detail === "string" ? detail : detail?.[0]?.msg;
+      throw new Error(text ? text.replace(/^Value error, /, "") : "Something went wrong. Try again.");
+    }
+    return res;
+  }
+  const send = (method: string, body: unknown) => ({
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  function countWords(input: HTMLTextAreaElement, out: HTMLElement) {
+    const n = words(input.value);
+    out.textContent = `${n} / ${MAX_WORDS} words`;
+    out.classList.toggle("over", n > MAX_WORDS);
+    return n;
+  }
+
+  document.querySelectorAll<HTMLElement>("[data-close]").forEach((b) =>
+    b.addEventListener("click", () => b.closest("dialog")!.close()),
+  );
+
+  // ---------- new entry ----------
+
+  const entryForm = $<HTMLFormElement>("entry-form");
+  const tanggal = $<HTMLInputElement>("tanggal");
+  const kegiatan = $<HTMLTextAreaElement>("kegiatan");
+  let nowTime: string | null = null; // set by "Now"; a date picked by hand gets 12:00
+
+  const timeNote = () => ($("time-note").textContent = `Time ${nowTime ?? "12:00"}`);
+  $("now").addEventListener("click", () => {
+    const d = new Date();
+    tanggal.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    nowTime = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    timeNote();
+  });
+  tanggal.addEventListener("input", () => {
+    nowTime = null;
+    timeNote();
+  });
+  kegiatan.addEventListener("input", () => {
+    countWords(kegiatan, $("words"));
+    $("entry-msg").textContent = "";
+  });
+
+  entryForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const msg = $("entry-msg");
+    if (countWords(kegiatan, $("words")) > MAX_WORDS) return (msg.textContent = `Use at most ${MAX_WORDS} words.`);
+    const button = entryForm.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    button.disabled = true;
+    try {
+      await call("/entries", send("POST", { tanggal: `${tanggal.value}T${nowTime ?? "12:00"}`, kegiatan: kegiatan.value }));
+      entryForm.reset();
+      nowTime = null;
+      timeNote();
+      countWords(kegiatan, $("words"));
+      msg.textContent = "Saved.";
+      state.page = 1;
+      await refresh();
+    } catch (error) {
+      msg.textContent = (error as Error).message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // ---------- list ----------
+
+  const state = { month: "", sort: "added", page: 1 };
+  const monthSelects = [$<HTMLSelectElement>("month"), $<HTMLSelectElement>("export-month")];
+
+  function fillMonths(months: string[]) {
+    if (state.month && !months.includes(state.month)) months.push(state.month);
+    for (const select of monthSelects) {
+      const keep = select.value;
+      select.replaceChildren(new Option("All months", ""), ...months.map((m) => new Option(monthName(m), m)));
+      select.value = keep;
+    }
+  }
+
+  async function refresh() {
+    const list = $("entries");
+    const query = new URLSearchParams({ sort: state.sort, page: String(state.page) });
+    if (state.month) query.set("month", state.month);
+    try {
+      const [data, months]: [Page, string[]] = await Promise.all([
+        call("/entries?" + query).then((r) => r.json()),
+        call("/months").then((r) => r.json()),
+      ]);
+      fillMonths(months);
+      state.page = data.page;
+      list.replaceChildren(
+        ...data.items.map((entry) => {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "entry";
+          const when = document.createElement("span");
+          when.className = "when";
+          when.textContent = showDate(entry.tanggal);
+          const what = document.createElement("span");
+          what.className = "what";
+          what.textContent = entry.kegiatan;
+          row.append(when, what);
+          row.addEventListener("click", () => openEntry(entry));
+          return row;
+        }),
+      );
+      if (!data.items.length) {
+        const empty = document.createElement("p");
+        empty.className = "note";
+        empty.textContent = state.month ? "No entries in this month." : "No entries yet. Add your first one above.";
+        list.replaceChildren(empty);
+      }
+      $("page-info").textContent = `Page ${data.page} of ${data.pages} · ${data.total} ${data.total === 1 ? "entry" : "entries"}`;
+      $<HTMLButtonElement>("prev").disabled = data.page <= 1;
+      $<HTMLButtonElement>("next").disabled = data.page >= data.pages;
+    } catch (error) {
+      const fail = document.createElement("p");
+      fail.className = "msg";
+      fail.textContent = (error as Error).message;
+      list.replaceChildren(fail);
+    }
+  }
+
+  $("month").addEventListener("change", (e) => {
+    state.month = (e.target as HTMLSelectElement).value;
+    state.page = 1;
+    refresh();
+  });
+  $("sort").addEventListener("change", (e) => {
+    state.sort = (e.target as HTMLSelectElement).value;
+    state.page = 1;
+    refresh();
+  });
+  $("prev").addEventListener("click", () => (state.page--, refresh()));
+  $("next").addEventListener("click", () => (state.page++, refresh()));
+
+  // ---------- one entry: read, edit, delete ----------
+
+  const entryDialog = $<HTMLDialogElement>("entry-dialog");
+  const editForm = $<HTMLFormElement>("edit-form");
+  const editText = editForm.elements.namedItem("kegiatan") as HTMLTextAreaElement;
+  const editDate = editForm.elements.namedItem("tanggal") as HTMLInputElement;
+  let current: Entry;
+
+  function openEntry(entry: Entry) {
+    current = entry;
+    $("entry-title").textContent = showDate(entry.tanggal);
+    $("entry-text").textContent = entry.kegiatan;
+    $("view-msg").textContent = $("edit-msg").textContent = "";
+    $("entry-view").hidden = false;
+    editForm.hidden = true;
+    entryDialog.showModal();
+  }
+
+  $("edit").addEventListener("click", () => {
+    editDate.value = current.tanggal.slice(0, 16);
+    editText.value = current.kegiatan;
+    countWords(editText, $("edit-words"));
+    $("entry-view").hidden = true;
+    editForm.hidden = false;
+    editText.focus();
+  });
+  editText.addEventListener("input", () => countWords(editText, $("edit-words")));
+
+  editForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (countWords(editText, $("edit-words")) > MAX_WORDS) return ($("edit-msg").textContent = `Use at most ${MAX_WORDS} words.`);
+    try {
+      await call(`/entries/${current.id}`, send("PUT", { tanggal: editDate.value, kegiatan: editText.value }));
+      entryDialog.close();
+      await refresh();
+    } catch (error) {
+      $("edit-msg").textContent = (error as Error).message;
+    }
+  });
+
+  $("delete").addEventListener("click", async () => {
+    if (!confirm("Delete this entry? This can't be undone.")) return;
+    try {
+      await call(`/entries/${current.id}`, { method: "DELETE" });
+      entryDialog.close();
+      await refresh();
+    } catch (error) {
+      $("view-msg").textContent = (error as Error).message;
+    }
+  });
+
+  // ---------- user information ----------
+
+  const profileDialog = $<HTMLDialogElement>("profile-dialog");
+  const profileForm = $<HTMLFormElement>("profile-form");
+  const exportDialog = $<HTMLDialogElement>("export-dialog");
+  let profile: Profile = {};
+
+  function openProfile() {
+    for (const name of Object.keys(LABELS)) (profileForm.elements.namedItem(name) as HTMLInputElement).value = profile[name] ?? "";
+    $("profile-msg").textContent = "";
+    profileDialog.showModal();
+  }
+  $("open-profile").addEventListener("click", openProfile);
+  $("export-edit").addEventListener("click", openProfile);
+
+  profileForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const body = Object.fromEntries(Object.keys(LABELS).map((name) => [name, (profileForm.elements.namedItem(name) as HTMLInputElement).value]));
+    try {
+      profile = await call("/profile", send("PUT", body)).then((r) => r.json());
+      profileDialog.close();
+      if (exportDialog.open) showDetails();
+    } catch (error) {
+      $("profile-msg").textContent = (error as Error).message;
+    }
+  });
+
+  // ---------- export ----------
+
+  function showDetails() {
+    $("export-details").replaceChildren(
+      ...Object.entries(LABELS).flatMap(([name, label]) => {
+        const dt = document.createElement("dt");
+        dt.textContent = label;
+        const dd = document.createElement("dd");
+        dd.textContent = profile[name] || "Not filled in";
+        dd.classList.toggle("muted", !profile[name]);
+        return [dt, dd];
+      }),
+    );
+    const missing = Object.keys(LABELS).some((name) => !profile[name]);
+    $("export-msg").textContent = missing ? "Some information is empty. You can still export, or fill it in first." : "";
+  }
+
+  $("open-export").addEventListener("click", () => {
+    showDetails();
+    $<HTMLSelectElement>("export-month").value = state.month;
+    exportDialog.showModal();
+  });
+
+  $("download").addEventListener("click", async () => {
+    const month = $<HTMLSelectElement>("export-month").value;
+    const button = $<HTMLButtonElement>("download");
+    button.disabled = true;
+    try {
+      const blob = await call("/export" + (month ? `?month=${month}` : "")).then((r) => r.blob());
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `logbook-pkl-${month || "semua"}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      exportDialog.close();
+    } catch (error) {
+      $("export-msg").textContent = (error as Error).message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // The layout fires this once it knows who is logged in
+  document.addEventListener("tools:login", async () => {
+    await refresh();
+    profile = await call("/profile")
+      .then((r) => r.json())
+      .catch(() => ({}));
+  });
+</script>
+
+<style is:global>
+  .entry {
+    display: flex; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 8px 4px;
+    border-top: 1px solid var(--line); text-align: left; transition: background-color 150ms var(--ease);
+  }
+  .entry:hover { background: var(--raised); }
+  .entry .when { flex: none; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  /* Long text is cut with "…"; the full text opens in a popup */
+  .entry .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-head select { width: auto; height: 36px; }
+  .over { color: var(--a); }
+  .row.end { justify-content: flex-end; }
+  .full-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .details { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 14px; }
+  .details dt { color: var(--muted); }
+  .details dd { overflow-wrap: anywhere; }
+  dialog {
+    margin: auto; width: calc(100% - 32px); max-width: 480px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--text); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  }
+  dialog::backdrop { background: rgba(23, 23, 23, 0.32); }
+  .dialog-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+</style>

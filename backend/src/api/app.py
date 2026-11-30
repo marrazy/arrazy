@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
  
 from api import db
-from api.routers import aqi, auth, spotify, spotify_extra
+from api.routers import aqi, attendance, auth, spotify, spotify_extra
 
  
  
@@ -29,7 +29,7 @@ app.add_middleware(
         "https://www.arrazy.com",
         "http://localhost:5173", 
     ],
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_credentials=True,  # lets arrazy.com send the /tools login cookie
     allow_headers=["Content-Type"],
 )
@@ -38,6 +38,7 @@ app.include_router(spotify.router, prefix="/v1")
 app.include_router(aqi.router, prefix="/v1")
 app.include_router(spotify_extra.router, prefix="/v1")
 app.include_router(auth.router, prefix="/v1")
+app.include_router(attendance.router, prefix="/v1")
  
  
 @app.get("/health")
