@@ -362,7 +362,22 @@ const fields = [
   const exportDialog = $<HTMLDialogElement>("export-dialog");
   let profile: Profile = {};
 
-  function openProfile() {
+  // Always ask the server, so the popup never shows empty or old values that "Apply" would then save
+  async function loadProfile(button: HTMLButtonElement) {
+    button.disabled = true;
+    try {
+      profile = await call("/profile").then((r) => r.json());
+      return true;
+    } catch (error) {
+      alert((error as Error).message);
+      return false;
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function openProfile(event: Event) {
+    if (!(await loadProfile(event.currentTarget as HTMLButtonElement))) return;
     for (const name of Object.keys(LABELS)) (profileForm.elements.namedItem(name) as HTMLInputElement).value = profile[name] ?? "";
     $("profile-msg").textContent = "";
     profileDialog.showModal();
@@ -399,7 +414,8 @@ const fields = [
     $("export-msg").textContent = missing ? "Some information is empty. You can still export, or fill it in first." : "";
   }
 
-  $("open-export").addEventListener("click", () => {
+  $("open-export").addEventListener("click", async (event) => {
+    if (!(await loadProfile(event.currentTarget as HTMLButtonElement))) return;
     showDetails();
     $<HTMLSelectElement>("export-month").value = state.month;
     exportDialog.showModal();
@@ -425,12 +441,7 @@ const fields = [
   });
 
   // The layout fires this once it knows who is logged in
-  document.addEventListener("tools:login", async () => {
-    await refresh();
-    profile = await call("/profile")
-      .then((r) => r.json())
-      .catch(() => ({}));
-  });
+  document.addEventListener("tools:login", refresh);
 </script>
 
 <style is:global>
