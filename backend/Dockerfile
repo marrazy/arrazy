@@ -14,7 +14,9 @@ RUN uv sync --locked --no-dev --no-install-project
  
 COPY src ./src
  
-RUN useradd --create-home app
+RUN useradd --create-home app && mkdir /data && chown app /data
+# The /data volume in docker-compose.yml, so the accounts survive a redeploy
+ENV DATABASE_URL=sqlite+aiosqlite:////data/app.db
 USER app
  
 EXPOSE 8000

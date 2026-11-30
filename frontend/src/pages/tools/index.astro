@@ -1,0 +1,28 @@
+---
+import Tools from "../../layouts/Tools.astro";
+
+// To add a tool, make src/pages/tools/<name>.astro that uses <Tools title="…">, then list it here.
+// Anything private (data, actions) must come from the API behind Depends(current_user).
+const tools: Array<{ href: string; name: string; about: string }> = [];
+---
+
+<Tools title="All tools">
+  <h1>Tools</h1>
+  {
+    tools.length ? (
+      <div class="grid">
+        {tools.map((t) => (
+          <a class="card" href={t.href}>
+            <h2>{t.name}</h2>
+            <p class="note">{t.about}</p>
+          </a>
+        ))}
+      </div>
+    ) : (
+      <div class="card">
+        <h2>No tools yet</h2>
+        <p class="note">Add one in frontend/src/pages/tools/ and list it in index.astro.</p>
+      </div>
+    )
+  }
+</Tools>
