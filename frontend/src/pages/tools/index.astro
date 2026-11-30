@@ -3,7 +3,9 @@ import Tools from "../../layouts/Tools.astro";
 
 // To add a tool, make src/pages/tools/<name>.astro that uses <Tools title="…">, then list it here.
 // Anything private (data, actions) must come from the API behind Depends(current_user).
-const tools: Array<{ href: string; name: string; about: string }> = [];
+const tools: Array<{ href: string; name: string; about: string }> = [
+  { href: "/tools/attendance/", name: "Attendance log", about: "Log PKL activities and export the logbook to Excel." },
+];
 ---
 
 <Tools title="All tools">
