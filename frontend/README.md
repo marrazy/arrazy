@@ -31,6 +31,7 @@ PUBLIC_API_URL=http://127.0.0.1:8000/v1
 | Colours, fonts, spacing | `src/styles/global.css` |
 | Sidebar menu | `NAV` in `src/config.ts` |
 | Tools (behind the login) | `src/pages/tools/`, with the login in `src/layouts/Tools.astro` |
+| Meeting notes tool | `src/components/meetings/` (screens), `src/styles/meetings.css` (look) |
 
 ## Add a post
 

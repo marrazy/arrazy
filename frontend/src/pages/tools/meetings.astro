@@ -1,0 +1,12 @@
+---
+// Meeting notes: record a meeting, then read its transcript and summary.
+// The screens are one React component (src/components/meetings/). Data lives in the backend,
+// per account (api/routers/meetings.py). Phase 1 uses made up data from fake.ts.
+import Tools from "../../layouts/Tools.astro";
+import MeetingsApp from "../../components/meetings/MeetingsApp";
+import "../../styles/meetings.css";
+---
+
+<Tools title="Meeting notes" app>
+  <MeetingsApp client:only="react" />
+</Tools>

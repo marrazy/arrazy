@@ -5,6 +5,7 @@ import Tools from "../../layouts/Tools.astro";
 // Anything private (data, actions) must come from the API behind Depends(current_user).
 const tools: Array<{ href: string; name: string; about: string }> = [
   { href: "/tools/attendance/", name: "Attendance log", about: "Log PKL activities and export the logbook to Excel." },
+  { href: "/tools/meetings/", name: "Meeting notes", about: "Record a meeting, then read the transcript and a clear summary." },
 ];
 ---
 

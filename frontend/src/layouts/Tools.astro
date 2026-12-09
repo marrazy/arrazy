@@ -5,12 +5,15 @@
 // static page's HTML, so tool data and actions must come from the API, never be written here.
 interface Props {
   title: string;
+  // App mode is for full screen tools (like Meeting notes): no header once logged in, no width
+  // limit, and a light or dark theme the user picks. The tool shows its own account controls.
+  app?: boolean;
 }
-const { title } = Astro.props;
+const { title, app = false } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class:list={{ "tools-app": app }} data-view="checking">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -21,6 +24,18 @@ const { title } = Astro.props;
     <link rel="preload" href="/badminton/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <!-- Same design as /badminton, so both stay one look -->
     <link rel="stylesheet" href="/badminton/styles.css" />
+    {
+      app && (
+        <script is:inline>
+          // Same as applyTheme() in src/lib/tools.ts, run before the first paint so the theme never flashes
+          (function () {
+            var choice = localStorage.getItem("tools-theme");
+            var dark = choice === "dark" || (choice !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+            document.documentElement.dataset.theme = dark ? "dark" : "light";
+          })();
+        </script>
+      )
+    }
   </head>
   <body>
     <header class="top">
@@ -70,7 +85,7 @@ const { title } = Astro.props;
     <noscript><p style="padding: 16px">This page needs JavaScript turned on.</p></noscript>
 
     <script>
-      import { api } from "../lib/tools";
+      import { api, applyTheme, type ToolsUser } from "../lib/tools";
 
       const $ = (id: string) => document.getElementById(id)!;
       const form = $("login-form") as HTMLFormElement;
@@ -80,15 +95,18 @@ const { title } = Astro.props;
       function show(view: "checking" | "login" | "content") {
         for (const id of ["checking", "login", "content"]) $(id).hidden = id !== view;
         $("account").hidden = view !== "content";
+        document.documentElement.dataset.view = view;
       }
 
       async function check() {
         try {
           const res = await api("/users/me");
           if (res.ok) {
-            $("who").textContent = (await res.json()).email;
+            const user: ToolsUser = await res.json();
+            $("who").textContent = user.email;
+            window.toolsUser = user;
             show("content");
-            // Tool pages listen for this to load their data
+            // Tool pages listen for this to load their data (or use onLogin() from lib/tools)
             return document.dispatchEvent(new CustomEvent("tools:login"));
           }
         } catch {
@@ -128,6 +146,11 @@ const { title } = Astro.props;
       });
 
       check();
+
+      // App mode: follow the system theme live when the user chose "System"
+      if (document.documentElement.classList.contains("tools-app")) {
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+      }
     </script>
 
     <style is:global>
@@ -148,6 +171,28 @@ const { title } = Astro.props;
       a.card { color: inherit; text-decoration: none; transition: background-color 150ms var(--ease); }
       a.card:hover { background: var(--raised); }
       @media (max-width: 600px) { #who { display: none; } }
+
+      /* ---------- app mode ---------- */
+      html.tools-app[data-view="content"] .top { display: none; }
+      html.tools-app[data-view="content"] main { max-width: none; }
+      html.tools-app #content { padding: 0; gap: 0; }
+      /* Dark theme for app mode: the warm darks of the main site, in the variables the tools styles use */
+      html.tools-app[data-theme="dark"] {
+        color-scheme: dark;
+        --page: #1b1918;
+        --card: #221f1e;
+        --raised: #2b2726;
+        --line: rgba(235, 229, 222, 0.1);
+        --text: #ebe5de;
+        --text-2: #c4bbb2;
+        --muted: #a39a92;
+        --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.4);
+      }
+      html.tools-app[data-theme="dark"] .btn.primary,
+      html.tools-app[data-theme="dark"] .btn.primary .ic { color: var(--page); }
+      html.tools-app[data-theme="dark"] .btn.primary:hover:not(:disabled) { background: #fff; }
+      html.tools-app[data-theme="dark"] :is(input, select, textarea):focus { border-color: rgba(235, 229, 222, 0.4); }
     </style>
   </body>
 </html>
