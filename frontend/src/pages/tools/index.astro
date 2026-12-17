@@ -1,30 +1,48 @@
 ---
 import Tools from "../../layouts/Tools.astro";
 
-// To add a tool, make src/pages/tools/<name>.astro that uses <Tools title="…">, then list it here.
-// Anything private (data, actions) must come from the API behind Depends(current_user).
-const tools: Array<{ href: string; name: string; about: string }> = [
-  { href: "/tools/attendance/", name: "Attendance log", about: "Log PKL activities and export the logbook to Excel." },
+// To add a tool, make src/pages/tools/<name>.astro that uses <Tools title="…" tool="<id>">, then list it here.
+// The id must also be in TOOLS in backend/src/api/access.py, so an admin can give it out.
+// Anything private (data, actions) must come from the API behind require_tool("<id>").
+const tools: Array<{ id: string; href: string; name: string; about: string }> = [
+  { id: "attendance", href: "/tools/attendance/", name: "Attendance log", about: "Log PKL activities and export the logbook to Excel." },
 ];
 ---
 
 <Tools title="All tools">
   <h1>Tools</h1>
-  {
-    tools.length ? (
-      <div class="grid">
-        {tools.map((t) => (
-          <a class="card" href={t.href}>
-            <h2>{t.name}</h2>
-            <p class="note">{t.about}</p>
-          </a>
-        ))}
-      </div>
-    ) : (
-      <div class="card">
-        <h2>No tools yet</h2>
-        <p class="note">Add one in frontend/src/pages/tools/ and list it in index.astro.</p>
-      </div>
-    )
-  }
+  <div class="grid" id="tool-grid">
+    {
+      tools.map((t) => (
+        <a class="card" href={t.href} data-id={t.id} hidden>
+          <h2>{t.name}</h2>
+          <p class="note">{t.about}</p>
+        </a>
+      ))
+    }
+    <a class="card" href="/tools/accounts/" id="accounts-card" hidden>
+      <h2>Accounts</h2>
+      <p class="note">Make accounts for other people and choose which tools they can use.</p>
+    </a>
+  </div>
+  <div class="card" id="no-tools" hidden>
+    <h2>No tools yet</h2>
+    <p class="note">Your account can't use any tools yet. Ask the admin to give you access.</p>
+  </div>
 </Tools>
+
+<script>
+  import type { Me } from "../../lib/tools";
+
+  // Only show the tools this account may use. The API checks it again on every call.
+  document.addEventListener("tools:login", (event) => {
+    const me = (event as CustomEvent<Me>).detail;
+    let shown = 0;
+    document.querySelectorAll<HTMLElement>("#tool-grid [data-id]").forEach((card) => {
+      card.hidden = !me.tools.includes(card.dataset.id!);
+      if (!card.hidden) shown++;
+    });
+    document.getElementById("accounts-card")!.hidden = !me.is_superuser;
+    document.getElementById("no-tools")!.hidden = shown > 0 || me.is_superuser;
+  });
+</script>

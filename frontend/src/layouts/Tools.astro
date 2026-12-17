@@ -5,8 +5,12 @@
 // static page's HTML, so tool data and actions must come from the API, never be written here.
 interface Props {
   title: string;
+  // The tool id (a key of TOOLS in backend/src/api/access.py). People without it see "no access".
+  tool?: string;
+  // Only admins may open the page
+  admin?: boolean;
 }
-const { title } = Astro.props;
+const { title, tool, admin = false } = Astro.props;
 ---
 
 <!doctype html>
@@ -22,7 +26,7 @@ const { title } = Astro.props;
     <!-- Same design as /badminton, so both stay one look -->
     <link rel="stylesheet" href="/badminton/styles.css" />
   </head>
-  <body>
+  <body data-tool={tool} data-admin={admin ? "" : undefined}>
     <header class="top">
       <nav aria-label="Breadcrumb">
         <ol class="crumbs">
@@ -62,6 +66,14 @@ const { title } = Astro.props;
         </form>
       </section>
 
+      <section class="view" id="denied" hidden>
+        <div class="card login">
+          <h1>No access</h1>
+          <p class="note">Your account can't use this page. Ask the admin to give you access.</p>
+          <a class="btn block" href="/tools/">See your tools</a>
+        </div>
+      </section>
+
       <section class="view" id="content" hidden>
         <slot />
       </section>
@@ -70,26 +82,30 @@ const { title } = Astro.props;
     <noscript><p style="padding: 16px">This page needs JavaScript turned on.</p></noscript>
 
     <script>
-      import { api } from "../lib/tools";
+      import { api, type Me } from "../lib/tools";
 
       const $ = (id: string) => document.getElementById(id)!;
       const form = $("login-form") as HTMLFormElement;
       const msg = $("login-msg");
       const offline = "Could not reach the server. Try again in a moment.";
 
-      function show(view: "checking" | "login" | "content") {
-        for (const id of ["checking", "login", "content"]) $(id).hidden = id !== view;
-        $("account").hidden = view !== "content";
+      const views = ["checking", "login", "denied", "content"] as const;
+      function show(view: (typeof views)[number]) {
+        for (const id of views) $(id).hidden = id !== view;
+        $("account").hidden = view === "checking" || view === "login";
       }
 
       async function check() {
         try {
           const res = await api("/users/me");
           if (res.ok) {
-            $("who").textContent = (await res.json()).email;
+            const me: Me = await res.json();
+            $("who").textContent = me.email;
+            const { tool, admin } = document.body.dataset;
+            if ((admin !== undefined && !me.is_superuser) || (tool && !me.tools.includes(tool))) return show("denied");
             show("content");
-            // Tool pages listen for this to load their data
-            return document.dispatchEvent(new CustomEvent("tools:login"));
+            // Tool pages listen for this to load their data. detail is the logged in account.
+            return document.dispatchEvent(new CustomEvent<Me>("tools:login", { detail: me }));
           }
         } catch {
           msg.textContent = offline;

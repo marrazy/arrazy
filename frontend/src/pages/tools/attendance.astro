@@ -13,7 +13,7 @@ const fields = [
 ];
 ---
 
-<Tools title="Attendance log">
+<Tools title="Attendance log" tool="attendance">
   <h1>Attendance log</h1>
   <div class="row">
     <button class="btn sm" id="open-profile" type="button">User information</button>
@@ -162,7 +162,7 @@ const fields = [
     const res = await api("/attendance" + path, init).catch(() => {
       throw new Error("Could not reach the server. Try again in a moment.");
     });
-    if (res.status === 401) location.reload(); // the login ended, so show the login again
+    if (res.status === 401 || res.status === 403) location.reload(); // the login or access ended, so check again
     if (!res.ok) {
       // FastAPI sends {"detail": "..."}, or a list of problems when the input is wrong
       const detail = (await res.json().catch(() => null))?.detail;

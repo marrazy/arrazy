@@ -1,0 +1,297 @@
+---
+// Account manager for admins: make accounts and choose their tools.
+// The API (backend/src/api/routers/accounts.py) only answers admins, this page only hides itself.
+import Tools from "../../layouts/Tools.astro";
+---
+
+<Tools title="Accounts" admin>
+  <h1>Accounts</h1>
+
+  <form class="card" id="new-form" autocomplete="off">
+    <h2>New account</h2>
+    <label class="field">
+      <span class="label">Email</span>
+      <input name="email" type="email" maxlength="320" required />
+    </label>
+    <div class="field">
+      <label class="label" for="new-password">Password</label>
+      <div class="row">
+        <input class="grow" id="new-password" name="password" type="text" minlength="12" maxlength="200" required spellcheck="false" />
+        <button class="btn" type="button" data-make-password="new-password">Make one</button>
+      </div>
+      <p class="small muted">At least 12 characters. You give it to them yourself, so copy it before you create the account.</p>
+    </div>
+    <fieldset class="field">
+      <legend class="label">Tools they can use</legend>
+      <div class="checks" data-tools="new"></div>
+    </fieldset>
+    <p class="msg" id="new-msg" role="alert"></p>
+    <div><button class="btn primary" type="submit">Create account</button></div>
+  </form>
+
+  <section class="card" aria-labelledby="list-title">
+    <h2 id="list-title">All accounts</h2>
+    <div class="list" id="accounts"></div>
+  </section>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form class="dialog-body" id="edit-form" autocomplete="off">
+      <h2 class="email" id="edit-title"></h2>
+      <p class="note" id="admin-note" hidden>This is an admin account. Admins can use every tool and can't be turned off or deleted here.</p>
+      <fieldset class="field" id="edit-tools-box">
+        <legend class="label">Tools they can use</legend>
+        <div class="checks" data-tools="edit"></div>
+      </fieldset>
+      <label class="check" id="active-box">
+        <input name="is_active" type="checkbox" />
+        <span>Account turned on <span class="small muted">(turn off to block the login without deleting anything)</span></span>
+      </label>
+      <div class="field" id="password-box">
+        <label class="label" for="edit-password">New password</label>
+        <div class="row">
+          <input class="grow" id="edit-password" name="password" type="text" minlength="12" maxlength="200" spellcheck="false" placeholder="Leave empty to keep it" />
+          <button class="btn" type="button" data-make-password="edit-password">Make one</button>
+        </div>
+      </div>
+      <p class="msg" id="edit-msg" role="alert"></p>
+      <div class="row between">
+        <button class="btn" id="delete" type="button">Delete account</button>
+        <div class="row">
+          <button class="btn" type="button" data-close>Cancel</button>
+          <button class="btn primary" type="submit">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+</Tools>
+
+<script>
+  import { api, type Me } from "../../lib/tools";
+
+  type Account = { id: string; email: string; is_active: boolean; is_superuser: boolean; tools: string[] };
+  type Tool = { id: string; name: string };
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  let tools: Tool[] = [];
+  let me: Me;
+
+  async function call(path: string, init?: RequestInit) {
+    const res = await api(path, init).catch(() => {
+      throw new Error("Could not reach the server. Try again in a moment.");
+    });
+    if (res.status === 401 || res.status === 403) location.reload(); // the login or admin access ended
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => null))?.detail;
+      const text = typeof detail === "string" ? detail : detail?.[0]?.msg;
+      throw new Error(text ? text.replace(/^Value error, /, "") : "Something went wrong. Try again.");
+    }
+    return res;
+  }
+  const send = (method: string, body: unknown) => ({
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  // 16 random letters and numbers, without ones that look alike (0/O, 1/l/I)
+  function makePassword() {
+    const chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = crypto.getRandomValues(new Uint32Array(16));
+    return Array.from(bytes, (n) => chars[n % chars.length]).join("");
+  }
+  document.querySelectorAll<HTMLButtonElement>("[data-make-password]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const input = $<HTMLInputElement>(button.dataset.makePassword!);
+      input.value = makePassword();
+      input.select();
+    }),
+  );
+
+  document.querySelectorAll<HTMLElement>("[data-close]").forEach((b) =>
+    b.addEventListener("click", () => b.closest("dialog")!.close()),
+  );
+
+  // ---------- tool checkboxes ----------
+
+  function fillChecks(box: HTMLElement) {
+    box.replaceChildren(
+      ...tools.map((tool) => {
+        const label = document.createElement("label");
+        label.className = "check";
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = tool.id;
+        const name = document.createElement("span");
+        name.textContent = tool.name;
+        label.append(input, name);
+        return label;
+      }),
+    );
+  }
+  const checked = (box: HTMLElement) =>
+    [...box.querySelectorAll<HTMLInputElement>("input:checked")].map((input) => input.value);
+  const setChecked = (box: HTMLElement, ids: string[]) =>
+    box.querySelectorAll<HTMLInputElement>("input").forEach((input) => (input.checked = ids.includes(input.value)));
+  const toolName = (id: string) => tools.find((t) => t.id === id)?.name ?? id;
+
+  const newChecks = document.querySelector<HTMLElement>('[data-tools="new"]')!;
+  const editChecks = document.querySelector<HTMLElement>('[data-tools="edit"]')!;
+
+  // ---------- list ----------
+
+  async function refresh() {
+    const list = $("accounts");
+    try {
+      const accounts: Account[] = await call("/admin/users").then((r) => r.json());
+      list.replaceChildren(
+        ...accounts.map((account) => {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "account";
+          const email = document.createElement("span");
+          email.className = "email";
+          email.textContent = account.email + (account.id === me.id ? " (you)" : "");
+          const tags = document.createElement("span");
+          tags.className = "tags";
+          const add = (text: string, kind = "") => {
+            const tag = document.createElement("span");
+            tag.className = `tag ${kind}`;
+            tag.textContent = text;
+            tags.append(tag);
+          };
+          if (account.is_superuser) add("Admin", "admin");
+          else if (!account.tools.length) add("No tools", "none");
+          else account.tools.forEach((id) => add(toolName(id)));
+          if (!account.is_active) add("Turned off", "off");
+          row.append(email, tags);
+          row.addEventListener("click", () => openAccount(account));
+          return row;
+        }),
+      );
+    } catch (error) {
+      const fail = document.createElement("p");
+      fail.className = "msg";
+      fail.textContent = (error as Error).message;
+      list.replaceChildren(fail);
+    }
+  }
+
+  // ---------- new account ----------
+
+  const newForm = $<HTMLFormElement>("new-form");
+  newForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = new FormData(newForm);
+    const msg = $("new-msg");
+    const button = newForm.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    button.disabled = true;
+    msg.textContent = "";
+    try {
+      const made: Account = await call(
+        "/admin/users",
+        send("POST", { email: data.get("email"), password: data.get("password"), tools: checked(newChecks) }),
+      ).then((r) => r.json());
+      newForm.reset();
+      msg.textContent = `Made an account for ${made.email}. Send them the email and password so they can log in at arrazy.com/tools.`;
+      await refresh();
+    } catch (error) {
+      msg.textContent = (error as Error).message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // ---------- change or delete one account ----------
+
+  const dialog = $<HTMLDialogElement>("edit-dialog");
+  const editForm = $<HTMLFormElement>("edit-form");
+  const active = editForm.elements.namedItem("is_active") as HTMLInputElement;
+  const password = $<HTMLInputElement>("edit-password");
+  let current: Account;
+
+  function openAccount(account: Account) {
+    current = account;
+    const admin = account.is_superuser;
+    const self = account.id === me.id;
+    $("edit-title").textContent = account.email;
+    $("admin-note").hidden = !admin;
+    $("edit-tools-box").hidden = admin;
+    $("active-box").hidden = admin;
+    $("delete").hidden = admin;
+    // Another admin's password can only be changed on the server
+    $("password-box").hidden = admin && !self;
+    setChecked(editChecks, account.tools);
+    active.checked = account.is_active;
+    password.value = "";
+    $("edit-msg").textContent = "";
+    dialog.showModal();
+  }
+
+  editForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const body: Record<string, unknown> = {
+      tools: current.is_superuser ? [] : checked(editChecks),
+      is_active: current.is_superuser || active.checked,
+    };
+    if (password.value) body.password = password.value;
+    try {
+      await call(`/admin/users/${current.id}`, send("PUT", body));
+      dialog.close();
+      await refresh();
+    } catch (error) {
+      $("edit-msg").textContent = (error as Error).message;
+    }
+  });
+
+  $("delete").addEventListener("click", async () => {
+    if (!confirm(`Delete ${current.email}? Their account and everything they saved in the tools will be gone. This can't be undone.`)) return;
+    try {
+      await call(`/admin/users/${current.id}`, { method: "DELETE" });
+      dialog.close();
+      await refresh();
+    } catch (error) {
+      $("edit-msg").textContent = (error as Error).message;
+    }
+  });
+
+  // The layout fires this once it knows an admin is logged in
+  document.addEventListener("tools:login", async (event) => {
+    me = (event as CustomEvent<Me>).detail;
+    try {
+      tools = await call("/admin/tools").then((r) => r.json());
+    } catch (error) {
+      $("new-msg").textContent = (error as Error).message;
+    }
+    fillChecks(newChecks);
+    fillChecks(editChecks);
+    await refresh();
+  });
+</script>
+
+<style is:global>
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .checks { display: flex; flex-direction: column; gap: 8px; }
+  .check { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--text); flex: none; }
+  .account {
+    display: flex; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 8px 4px;
+    border-top: 1px solid var(--line); text-align: left; transition: background-color 150ms var(--ease);
+  }
+  .account:hover { background: var(--raised); }
+  .account .email { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .email { overflow-wrap: anywhere; }
+  .tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .tag {
+    font-family: var(--mono); font-size: 12px; line-height: 22px; padding: 0 8px; border-radius: 6px;
+    background: var(--raised); color: var(--text-2); white-space: nowrap;
+  }
+  .tag.admin { background: var(--b-tint); color: var(--b); }
+  .tag.off { background: var(--a-tint); color: var(--a); }
+  .tag.none { color: var(--muted); }
+  dialog {
+    margin: auto; width: calc(100% - 32px); max-width: 480px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--text); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  }
+  dialog::backdrop { background: rgba(23, 23, 23, 0.32); }
+  .dialog-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+</style>

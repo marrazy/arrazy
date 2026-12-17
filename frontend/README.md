@@ -90,18 +90,36 @@ Deleting a photo from R2 removes it from the site on the next sync.
 
 `/tools` is only for people with an account. There is no sign-up page.
 
-1. Make `src/pages/tools/<name>.astro` that wraps its content in `<Tools title="…">`.
-   The layout shows the login and keeps the content hidden until you are logged in.
-2. List it in the `tools` array in `src/pages/tools/index.astro`.
-3. Anyone can read the HTML of a static page, so keep private data and actions in the backend,
-   on routes that use `Depends(current_user)` from `api/routers/auth.py`. Call them with
+1. Make `src/pages/tools/<name>.astro` that wraps its content in `<Tools title="…" tool="<id>">`.
+   The layout shows the login, and keeps the content hidden until you are logged in to an
+   account that may use this tool.
+2. List it, with the same id, in the `tools` array in `src/pages/tools/index.astro`.
+3. Add the id and name to `TOOLS` in `backend/src/api/access.py`, so it shows up in the account manager.
+4. Anyone can read the HTML of a static page, so keep private data and actions in the backend,
+   on a router with `dependencies=[Depends(require_tool("<id>"))]` from `api/access.py`. Call them with
    `fetch(SITE.api + path, { credentials: "include" })` so the login cookie is sent.
 
-Make an account on the server (it asks for the password, at least 12 characters):
+### Accounts
+
+Admins can use every tool and manage accounts at `/tools/accounts/`: make accounts, choose which
+tools each person can use, set a new password, turn an account off, or delete it.
+Everyone else only sees the tools an admin gave them.
+
+Make yourself an admin once, on the server. If you already have an account it keeps its password:
+
+```bash
+cd ~/deploy && docker compose exec -w /app/src backend python -m api.create_user --admin you@example.com
+```
+
+You can still make a normal account there too (it asks for the password, at least 12 characters).
+It can't use any tool until you give it one at `/tools/accounts/`:
 
 ```bash
 cd ~/deploy && docker compose exec -w /app/src backend python -m api.create_user friend@example.com
 ```
+
+Admins can only be made on the server, and the website can't turn off or delete an admin,
+so you can't lock yourself out by mistake.
 
 To test the login locally, use `PUBLIC_API_URL=http://localhost:8000/v1`, not `127.0.0.1`.
 The browser only sends the login cookie when both addresses use the same name.

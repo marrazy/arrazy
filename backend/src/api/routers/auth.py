@@ -1,9 +1,10 @@
-"""Login for arrazy.com/tools. There is no sign-up on purpose: make accounts with
-`python -m api.create_user` on the server.
+"""Login for arrazy.com/tools. There is no sign-up on purpose: an admin makes accounts
+at arrazy.com/tools/accounts, or with `python -m api.create_user` on the server.
 
 POST /v1/auth/login    form fields "username" (the email) and "password". Sets the login cookie.
 POST /v1/auth/logout   removes the login cookie
-GET  /v1/users/me      the logged in account, or 401
+
+GET /v1/users/me (the logged in account) is in routers/accounts.py, with the account manager.
 """
 
 import uuid
@@ -14,7 +15,6 @@ from fastapi_users import (
     FastAPIUsers,
     InvalidPasswordException,
     UUIDIDMixin,
-    schemas,
 )
 from fastapi_users.authentication import AuthenticationBackend, CookieTransport, JWTStrategy
 from fastapi_users.db import SQLAlchemyUserDatabase
@@ -53,8 +53,3 @@ current_user = fastapi_users.current_user(active=True)
 
 router = APIRouter()
 router.include_router(fastapi_users.get_auth_router(auth_backend), prefix="/auth", tags=["auth"])
-
-
-@router.get("/users/me", response_model=schemas.BaseUser[uuid.UUID], tags=["users"])
-async def me(user: User = Depends(current_user)) -> User:
-    return user
