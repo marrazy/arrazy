@@ -1,0 +1,25 @@
+---
+// Text from the site dashboard. [words](/page/ or https://...) becomes a link,
+// {avatar} shows your photo and {time} the live clock. Everything else stays plain text.
+import LocalTime from "./LocalTime.astro";
+import { SITE } from "../config";
+
+const { text } = Astro.props as { text: string };
+// Only http(s), mailto and site links, so a typo can't make a javascript: link
+const parts = text.split(/(\[[^\]]+\]\((?:https?:\/\/|mailto:|\/)[^)\s]*\)|\{avatar\}|\{time\})/);
+---
+
+{
+  parts.map((part) => {
+    const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (link) {
+      const outside = !link[2].startsWith("/");
+      // prettier-ignore
+      return <a class="u" href={link[2]} target={outside ? "_blank" : undefined} rel={outside ? "noopener" : undefined}>{link[1]}</a>;
+    }
+    // prettier-ignore
+    if (part === "{avatar}") return <span class="avatar"><img src={SITE.avatar} alt="" onerror="this.remove()" />A</span>;
+    if (part === "{time}") return <LocalTime />;
+    return part;
+  })
+}

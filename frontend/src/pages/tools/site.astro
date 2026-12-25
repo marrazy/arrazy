@@ -1,0 +1,462 @@
+---
+// Site dashboard: edit Home, Work, Projects, Writings and Playlist without touching code.
+// Saves go through the backend (api/routers/site.py) as commits on main, and the site rebuilds itself.
+import Tools from "../../layouts/Tools.astro";
+
+const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
+---
+
+<Tools title="Site" admin>
+  <div class="card-head">
+    <h1>Site</h1>
+    <div class="seg" role="group" aria-label="Section">
+      {tabs.map((t, i) => <button type="button" data-tab={t.toLowerCase()} aria-pressed={i === 0 ? "true" : "false"}>{t}</button>)}
+    </div>
+  </div>
+
+  <section class="card" id="panel" aria-live="polite">
+    <p class="note">Loading…</p>
+  </section>
+
+  <div class="row between" id="save-bar" hidden>
+    <p class="msg" id="save-msg" role="status"></p>
+    <button class="btn primary" id="save" type="button" disabled>Save and publish</button>
+  </div>
+
+  <dialog id="item-dialog" aria-labelledby="item-title">
+    <form class="dialog-body" id="item-form" autocomplete="off">
+      <h2 id="item-title"></h2>
+      <div class="fields" id="item-fields"></div>
+      <p class="msg" id="item-msg" role="alert"></p>
+      <div class="row between">
+        <button class="btn" id="item-delete" type="button">Delete</button>
+        <div class="row">
+          <button class="btn" type="button" data-close>Cancel</button>
+          <button class="btn primary" id="item-done" type="submit">Done</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+</Tools>
+
+<script>
+  import { api } from "../../lib/tools";
+
+  type Field = {
+    key: string;
+    label: string;
+    type: "text" | "area" | "paras" | "lines" | "links" | "check" | "date" | "image" | "list";
+    hint?: string;
+    dir?: string; // image: the folder it is uploaded to
+    prefix?: string; // image: put before the file name, like "./images/"
+    item?: Field[]; // list: the fields of one item
+    title?: (item: any) => string; // list: the row text
+  };
+  type Section = { path: string; fields: Field[] };
+
+  const LINKS = "Write [words](https://...) or [words](/page/) to make a link.";
+  const SECTIONS: Record<string, Section> = {
+    home: {
+      path: "frontend/src/data/home.json",
+      fields: [
+        {
+          key: "paragraphs",
+          label: "Text",
+          type: "paras",
+          hint: `One paragraph per block, with an empty line between. ${LINKS} {avatar} shows your photo, {time} the live clock, and a paragraph with only {spotify} is the live music line.`,
+        },
+      ],
+    },
+    work: {
+      path: "frontend/src/data/work.json",
+      fields: [
+        { key: "intro", label: "Intro", type: "paras", hint: `An empty line starts a new paragraph. ${LINKS}` },
+        {
+          key: "experience",
+          label: "Experience",
+          type: "list",
+          title: (e) => `${e.when} · ${e.org}`,
+          item: [
+            { key: "when", label: "When", type: "text", hint: "A year, or a word like Incoming" },
+            { key: "org", label: "Organisation", type: "text" },
+            { key: "orgUrl", label: "Organisation link", type: "text" },
+            { key: "role", label: "Role", type: "text" },
+            { key: "text", label: "Text", type: "area", hint: LINKS },
+          ],
+        },
+        {
+          key: "tools",
+          label: "Tools",
+          type: "list",
+          title: (t) => t.group,
+          item: [
+            { key: "group", label: "Group", type: "text" },
+            { key: "items", label: "Tools", type: "lines", hint: "One per line" },
+            { key: "learning", label: "Still learning these (shown lighter)", type: "check" },
+          ],
+        },
+        { key: "built", label: "Last line", type: "text" },
+      ],
+    },
+    projects: {
+      path: "frontend/src/data/projects.json",
+      fields: [
+        {
+          key: "projects",
+          label: "Projects",
+          type: "list",
+          title: (p) => p.title,
+          item: [
+            { key: "title", label: "Title", type: "text" },
+            { key: "mark", label: "Mark", type: "text", hint: 'A year or label like "Side", or "dot" for something you are working on now' },
+            { key: "body", label: "Text", type: "paras", hint: `An empty line starts a new paragraph. ${LINKS}` },
+            { key: "meta", label: "Built with", type: "text", hint: "The small line under the text, like FastAPI · React" },
+            { key: "image", label: "Image", type: "image", dir: "frontend/src/assets/projects" },
+            { key: "imageAlt", label: "Image description", type: "text", hint: "For screen readers" },
+            { key: "imageLink", label: "Image link", type: "text", hint: "Where the image goes when clicked. Empty opens the image." },
+            { key: "links", label: "Links", type: "links", hint: "One per line: text | https://..." },
+          ],
+        },
+      ],
+    },
+    playlist: {
+      path: "backend/src/api/data/playlist.json",
+      fields: [
+        {
+          key: "artists",
+          label: "Artists",
+          type: "list",
+          title: (a) => `${a.name} · ${a.albums.length} ${a.albums.length === 1 ? "album" : "albums"}`,
+          item: [
+            { key: "name", label: "Artist", type: "text" },
+            { key: "albums", label: "Albums", type: "lines", hint: "One Spotify album link per line" },
+          ],
+        },
+      ],
+    },
+  };
+  const POSTS = "frontend/src/content/writings";
+  const POST_FIELDS: Field[] = [
+    { key: "title", label: "Title", type: "text" },
+    { key: "slug", label: "Address", type: "text", hint: "The end of the link: /writings/<this>/. Made from the title if empty. Can't change later." },
+    { key: "lede", label: "One-line summary", type: "text" },
+    { key: "tag", label: "Tag", type: "text", hint: "Like Engineering" },
+    { key: "date", label: "Date", type: "date", hint: 'Leave empty to show "Coming soon"' },
+    { key: "image", label: "Image", type: "image", dir: `${POSTS}/images`, prefix: "./images/" },
+    { key: "body", label: "Post", type: "area", hint: "Markdown: # heading, **bold**, [link](https://...)" },
+  ];
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]) {
+    const node: HTMLElementTagNameMap[K] = Object.assign(document.createElement(tag), props);
+    node.append(...kids);
+    return node;
+  }
+  const panel = $("panel");
+  const saveBtn = $<HTMLButtonElement>("save");
+  const saveMsg = $("save-msg");
+  const PUBLISHED = "Saved. The live site updates in about 2 minutes.";
+
+  async function call(path: string, init?: RequestInit) {
+    const res = await api(path, init).catch(() => {
+      throw new Error("Could not reach the server. Try again in a moment.");
+    });
+    if (res.status === 401 || res.status === 403) location.reload();
+    if (!res.ok) {
+      const detail = (await res.json().catch(() => null))?.detail;
+      throw new Error(typeof detail === "string" ? detail : detail?.[0]?.msg ?? "Something went wrong. Try again.");
+    }
+    return res;
+  }
+  const readFile = (path: string): Promise<{ text: string; sha: string }> =>
+    call("/admin/site/file?path=" + encodeURIComponent(path)).then((r) => r.json());
+  const writeFile = (body: { path: string; text?: string; base64?: string; sha?: string }): Promise<{ sha: string }> =>
+    call("/admin/site/file", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+
+  // ---------- one field: make the input, read it back ----------
+
+  const toText: Record<string, (v: any) => string> = {
+    paras: (v: string[]) => (v ?? []).join("\n\n"),
+    lines: (v: string[]) => (v ?? []).join("\n"),
+    links: (v: { text: string; href: string }[]) => (v ?? []).map((l) => `${l.text} | ${l.href}`).join("\n"),
+  };
+  const fromText: Record<string, (s: string) => any> = {
+    paras: (s) => s.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean),
+    lines: (s) => s.split("\n").map((l) => l.trim()).filter(Boolean),
+    links: (s) =>
+      s.split("\n").filter((l) => l.trim()).map((line) => {
+        const cut = line.lastIndexOf("|");
+        if (cut < 0) throw new Error(`Write links as "text | https://...": ${line}`);
+        return { text: line.slice(0, cut).trim(), href: line.slice(cut + 1).trim() };
+      }),
+  };
+
+  function slugify(name: string) {
+    return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+
+  function fileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1]);
+      reader.onerror = () => reject(new Error("Could not read the file"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Returns the element to show and a function that reads its value
+  function field(f: Field, value: any, onChange: () => void): [HTMLElement, () => any] {
+    const id = `f-${f.key}-${Math.random().toString(36).slice(2, 7)}`;
+    const hint = f.hint ? el("p", { className: "small muted", textContent: f.hint }) : "";
+    if (f.type === "check") {
+      const input = el("input", { type: "checkbox", checked: !!value, onchange: onChange });
+      return [el("label", { className: "check" }, input, el("span", { textContent: f.label })), () => input.checked];
+    }
+    if (f.type === "image") {
+      const input = el("input", { id, type: "text", value: value ?? "", oninput: onChange, placeholder: "No image" });
+      const picker = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: true });
+      const button = el("button", { className: "btn", type: "button", textContent: "Upload" });
+      const note = el("p", { className: "small muted", textContent: "Uploading saves the image right away." });
+      button.onclick = () => picker.click();
+      picker.onchange = async () => {
+        const file = picker.files?.[0];
+        if (!file) return;
+        const dot = file.name.lastIndexOf(".");
+        const name = `${slugify(file.name.slice(0, dot)) || "image"}-${Date.now().toString(36)}${file.name.slice(dot).toLowerCase()}`;
+        button.disabled = true;
+        note.textContent = "Uploading…";
+        try {
+          await writeFile({ path: `${f.dir}/${name}`, base64: await fileToBase64(file) });
+          input.value = (f.prefix ?? "") + name;
+          note.textContent = "Uploaded.";
+          onChange();
+        } catch (error) {
+          note.textContent = (error as Error).message;
+        } finally {
+          button.disabled = false;
+          picker.value = "";
+        }
+      };
+      const box = el("div", { className: "field" }, el("label", { className: "label", htmlFor: id, textContent: f.label }), el("div", { className: "row" }, input, button, picker), note);
+      input.classList.add("grow");
+      return [box, () => input.value.trim()];
+    }
+    const long = ["area", "paras", "lines", "links"].includes(f.type);
+    const input = long
+      ? el("textarea", { id, rows: f.key === "body" && f.type === "area" ? 14 : f.type === "paras" ? 8 : 4, value: toText[f.type]?.(value) ?? value ?? "", oninput: onChange })
+      : el("input", { id, type: f.type === "date" ? "date" : "text", value: value ?? "", oninput: onChange });
+    const box = el("div", { className: "field" }, el("label", { className: "label", htmlFor: id, textContent: f.label }), input, hint);
+    return [box, () => (fromText[f.type] ? fromText[f.type](input.value) : input.value.trim())];
+  }
+
+  function fieldsOf(fields: Field[], data: any, onChange: () => void) {
+    const readers: Record<string, () => any> = {};
+    const nodes = fields.map((f) => {
+      const [node, read] = field(f, data[f.key], onChange);
+      readers[f.key] = read;
+      return node;
+    });
+    return { nodes, read: () => Object.fromEntries(Object.entries(readers).map(([k, read]) => [k, read()])) };
+  }
+
+  // ---------- the popup for one item ----------
+
+  const dialog = $<HTMLDialogElement>("item-dialog");
+  const itemForm = $<HTMLFormElement>("item-form");
+  let onDone: ((value: any) => Promise<void> | void) | null = null;
+  let onDelete: (() => Promise<void> | void) | null = null;
+
+  function openItem(title: string, fields: Field[], data: any, done: typeof onDone, remove: typeof onDelete) {
+    const form = fieldsOf(fields, data, () => {});
+    $("item-title").textContent = title;
+    $("item-fields").replaceChildren(...form.nodes);
+    $("item-msg").textContent = "";
+    $("item-delete").hidden = !remove;
+    onDone = async () => done!(form.read());
+    onDelete = remove;
+    dialog.showModal();
+  }
+  itemForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = $<HTMLButtonElement>("item-done");
+    button.disabled = true;
+    try {
+      await onDone?.(null);
+      dialog.close();
+    } catch (error) {
+      $("item-msg").textContent = (error as Error).message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  $("item-delete").addEventListener("click", async () => {
+    if (!confirm("Delete this? You can't undo it here.")) return;
+    try {
+      await onDelete?.();
+      dialog.close();
+    } catch (error) {
+      $("item-msg").textContent = (error as Error).message;
+    }
+  });
+  document.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog")!.close()));
+
+  // ---------- a JSON section: Home, Work, Projects, Playlist ----------
+
+  let dirty = false;
+  function setDirty(value: boolean, message = "") {
+    dirty = value;
+    saveBtn.disabled = !value;
+    saveMsg.textContent = value ? "You have changes that aren't saved." : message;
+  }
+  addEventListener("beforeunload", (event) => dirty && event.preventDefault());
+
+  function listEditor(f: Field, items: any[], changed: () => void) {
+    const box = el("div", { className: "field" });
+    const draw = () => {
+      const rows = items.map((item, i) => {
+        const open = el("button", { type: "button", className: "site-item", textContent: f.title!(item) || "Untitled" });
+        open.onclick = () =>
+          openItem(f.title!(item) || "Untitled", f.item!, item, (value) => { items[i] = { ...item, ...value }; changed(); draw(); },
+            () => { items.splice(i, 1); changed(); draw(); });
+        const move = (to: number, label: string, text: string) => {
+          const b = el("button", { type: "button", className: "icon-btn", textContent: text, ariaLabel: `${label} ${f.title!(item)}` });
+          b.disabled = to < 0 || to >= items.length;
+          b.onclick = () => { [items[i], items[to]] = [items[to], items[i]]; changed(); draw(); };
+          return b;
+        };
+        return el("div", { className: "item-row" }, open, move(i - 1, "Move up", "↑"), move(i + 1, "Move down", "↓"));
+      });
+      const add = el("button", { type: "button", className: "btn sm", textContent: `Add to ${f.label.toLowerCase()}` });
+      add.onclick = () => {
+        const blank = Object.fromEntries(f.item!.map((x) => [x.key, ["paras", "lines", "links"].includes(x.type) ? [] : x.type === "check" ? false : ""]));
+        openItem(`New in ${f.label.toLowerCase()}`, f.item!, blank, (value) => { items.push(value); changed(); draw(); }, null);
+      };
+      box.replaceChildren(el("p", { className: "label", textContent: f.label }), el("div", { className: "list" }, ...rows), el("div", {}, add));
+    };
+    draw();
+    return box;
+  }
+
+  async function showSection(name: string) {
+    const section = SECTIONS[name];
+    const file = await readFile(section.path);
+    const data = JSON.parse(file.text);
+    let sha = file.sha;
+    const changed = () => setDirty(true);
+    const plain = section.fields.filter((f) => f.type !== "list");
+    const form = fieldsOf(plain, data, changed);
+    const nodes = section.fields.map((f) => (f.type === "list" ? listEditor(f, data[f.key], changed) : form.nodes[plain.indexOf(f)]));
+    panel.replaceChildren(...nodes);
+    $("save-bar").hidden = false;
+    setDirty(false);
+    saveBtn.onclick = async () => {
+      saveBtn.disabled = true;
+      saveMsg.textContent = "Saving…";
+      try {
+        Object.assign(data, form.read());
+        sha = (await writeFile({ path: section.path, text: JSON.stringify(data, null, 2) + "\n", sha })).sha;
+        setDirty(false, PUBLISHED);
+      } catch (error) {
+        saveBtn.disabled = false;
+        saveMsg.textContent = (error as Error).message;
+      }
+    };
+  }
+
+  // ---------- writings: one Markdown file per post ----------
+
+  // shortcut: reads only one-line "key: value" front matter, which is all the dashboard writes
+  function parsePost(text: string) {
+    const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+    const data: Record<string, string> = {};
+    for (const line of (m?.[1] ?? "").split(/\r?\n/)) {
+      const cut = line.indexOf(":");
+      if (cut < 0) continue;
+      let value = line.slice(cut + 1).trim();
+      if (value.startsWith('"')) value = JSON.parse(value);
+      else if (value.startsWith("'")) value = value.slice(1, -1).replace(/''/g, "'");
+      data[line.slice(0, cut).trim()] = value;
+    }
+    return { ...data, body: (m ? m[2] : text).replace(/^\n/, "") } as Record<string, string>;
+  }
+  function writePost(p: Record<string, string>) {
+    if (!p.title || !p.lede || !p.tag) throw new Error("Title, summary and tag are needed.");
+    const lines = [`title: ${JSON.stringify(p.title)}`, `lede: ${JSON.stringify(p.lede)}`, `tag: ${JSON.stringify(p.tag)}`];
+    if (p.date) lines.push(`date: ${p.date}`);
+    if (p.image) lines.push(`image: ${JSON.stringify(p.image)}`);
+    return `---\n${lines.join("\n")}\n---\n\n${p.body.trim()}\n`;
+  }
+
+  async function showWritings() {
+    $("save-bar").hidden = true;
+    const files: { name: string; path: string; sha: string }[] = await call(`/admin/site/dir?path=${POSTS}`).then((r) => r.json());
+    const posts: Record<string, string>[] = await Promise.all(
+      files.filter((f) => f.name.endsWith(".md")).map(async (f) => {
+        const file = await readFile(f.path);
+        return { ...parsePost(file.text), slug: f.name.slice(0, -3), path: f.path, sha: file.sha };
+      }),
+    );
+    posts.sort((a, b) => (b.date || "9999").localeCompare(a.date || "9999"));
+    const edit = (post: any) => {
+      const fields = post.path ? POST_FIELDS.filter((f) => f.key !== "slug") : POST_FIELDS;
+      openItem(post.path ? post.title : "New post", fields, post, async (value) => {
+        const slug = post.slug || slugify(value.slug || value.title);
+        if (!slug) throw new Error("Give the post a title.");
+        await writeFile({ path: `${POSTS}/${slug}.md`, text: writePost(value), sha: post.sha });
+        saveMsg.textContent = PUBLISHED;
+        await showWritings();
+      }, post.path ? async () => {
+        await call(`/admin/site/file?path=${encodeURIComponent(post.path)}&sha=${post.sha}`, { method: "DELETE" });
+        await showWritings();
+      } : null);
+    };
+    const add = el("button", { type: "button", className: "btn sm primary", textContent: "New post" });
+    add.onclick = () => edit({ title: "", slug: "", lede: "", tag: "", date: "", image: "", body: "" });
+    const rows = posts.map((post) => {
+      const open = el("button", { type: "button", className: "site-item" }, el("span", { className: "when", textContent: post.date || "Coming soon" }), el("span", { textContent: post.title }));
+      open.onclick = () => edit(post);
+      return el("div", { className: "item-row" }, open);
+    });
+    panel.replaceChildren(
+      el("div", { className: "card-head" }, el("p", { className: "label", textContent: "Posts" }), add),
+      rows.length ? el("div", { className: "list" }, ...rows) : el("p", { className: "note", textContent: "No posts yet." }),
+      el("p", { className: "msg", textContent: saveMsg.textContent ?? "" }),
+    );
+  }
+
+  // ---------- tabs ----------
+
+  const tabButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-tab]")];
+  async function open(name: string) {
+    if (dirty && !confirm("You have changes that aren't saved. Leave without saving?")) return;
+    setDirty(false);
+    for (const b of tabButtons) b.setAttribute("aria-pressed", String(b.dataset.tab === name));
+    panel.replaceChildren(el("p", { className: "note", textContent: "Loading…" }));
+    try {
+      await (name === "writings" ? showWritings() : showSection(name));
+    } catch (error) {
+      $("save-bar").hidden = true;
+      panel.replaceChildren(el("p", { className: "msg", textContent: (error as Error).message }));
+    }
+  }
+  for (const b of tabButtons) b.addEventListener("click", () => open(b.dataset.tab!));
+  document.addEventListener("tools:login", () => open("home"));
+</script>
+
+<style is:global>
+  .fields { display: flex; flex-direction: column; gap: 16px; }
+  .item-row { display: flex; align-items: center; gap: 4px; border-top: 1px solid var(--line); }
+  .site-item {
+    flex: 1; min-width: 0; display: flex; gap: 16px; align-items: center; min-height: 48px; padding: 8px 4px;
+    text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    transition: background-color 150ms var(--ease);
+  }
+  .site-item:hover { background: var(--raised); }
+  .site-item .when { flex: none; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .item-row .icon-btn { width: 36px; height: 36px; color: var(--text-2); }
+  .item-row .icon-btn:disabled { opacity: 0.3; }
+  .row.between > :last-child { margin-left: auto; } /* keeps buttons right when the left side is hidden */
+  #save-bar { position: sticky; bottom: 0; padding: 12px 0; background: var(--page); }
+  dialog { max-height: calc(100dvh - 32px); }
+  dialog:has(#item-fields textarea[rows="14"]) { max-width: 720px; }
+</style>

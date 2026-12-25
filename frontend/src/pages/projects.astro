@@ -1,7 +1,13 @@
 ---
 import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
 import Base from "../layouts/Base.astro";
-import { projects } from "../data/projects";
+import Rich from "../components/Rich.astro";
+// Edited in the site dashboard, /tools/site. Images live in src/assets/projects/ and Astro resizes them.
+import { projects } from "../data/projects.json";
+
+const images = import.meta.glob<{ default: ImageMetadata }>("../assets/projects/*", { eager: true });
+const image = (file: string) => images[`../assets/projects/${file}`]?.default;
 ---
 
 <Base title="Projects">
@@ -16,20 +22,20 @@ import { projects } from "../data/projects";
             <span class="plus" aria-hidden="true">+</span>
           </summary>
           <div class="row-inner">
-            {p.image && (
-              <a class="shot" href={p.image.href ?? p.image.src.src} target="_blank" rel="noopener">
+            {image(p.image) && (
+              <a class="shot" href={p.imageLink || image(p.image)!.src} target="_blank" rel="noopener">
                 <Image
-                  src={p.image.src}
-                  alt={p.image.alt}
+                  src={image(p.image)!}
+                  alt={p.imageAlt}
                   widths={[780, 1560]}
                   sizes="(max-width: 820px) 100vw, 780px"
                   loading={i === 0 ? "eager" : "lazy"}
                 />
               </a>
             )}
-            {p.body.map((text) => <p>{text}</p>)}
+            {p.body.map((text) => <p><Rich text={text} /></p>)}
             {p.meta && <p class="meta">{p.meta}</p>}
-            {p.links && (
+            {p.links.length > 0 && (
               <p class="row-links">
                 {p.links.map((l) => (
                   <a class="link" href={l.href} target="_blank" rel="noopener">{l.text} ↗</a>

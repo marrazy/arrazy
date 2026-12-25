@@ -269,10 +269,6 @@ import Tools from "../../layouts/Tools.astro";
 </script>
 
 <style is:global>
-  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-  .checks { display: flex; flex-direction: column; gap: 8px; }
-  .check { display: flex; align-items: center; gap: 10px; font-size: 15px; cursor: pointer; }
-  .check input { width: 18px; height: 18px; accent-color: var(--text); flex: none; }
   .account {
     display: flex; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 8px 4px;
     border-top: 1px solid var(--line); text-align: left; transition: background-color 150ms var(--ease);
@@ -288,10 +284,4 @@ import Tools from "../../layouts/Tools.astro";
   .tag.admin { background: var(--b-tint); color: var(--b); }
   .tag.off { background: var(--a-tint); color: var(--a); }
   .tag.none { color: var(--muted); }
-  dialog {
-    margin: auto; width: calc(100% - 32px); max-width: 480px; border: 1px solid var(--line); border-radius: 14px;
-    background: var(--card); color: var(--text); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-  }
-  dialog::backdrop { background: rgba(23, 23, 23, 0.32); }
-  .dialog-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 </style>

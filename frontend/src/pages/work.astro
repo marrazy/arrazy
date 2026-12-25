@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
-import { experience, tools } from "../data/about";
+import Rich from "../components/Rich.astro";
+import work from "../data/work.json"; // edited in the site dashboard, /tools/site
 import { LINKS, SITE } from "../config";
 ---
 
@@ -8,14 +9,7 @@ import { LINKS, SITE } from "../config";
   <section class="pro">
     <h1 class="title">Work</h1>
     <div class="lead">
-      <p>
-        Information Technology (Honours) student @ <a class="u" href={LINKS.uts} target="_blank" rel="noopener">University of Technology Sydney</a>,
-        with a double major in Data Analytics and Networking and Cybersecurity (6.33/7 GPA).
-      </p>
-      <p>
-        I'm also an incoming Software Engineering Intern @ <a class="u" href={LINKS.pertamina} target="_blank" rel="noopener">Pertamina</a>,
-        where I will be joining their Digital Analytics Solution team for 3 months.
-      </p>
+      {work.intro.map((text) => <p><Rich text={text} /></p>)}
     </div>
     <div class="links">
       <a href={SITE.resume} target="_blank" rel="noopener">Resume ↗</a>
@@ -26,12 +20,12 @@ import { LINKS, SITE } from "../config";
     <h2>Experience</h2>
     <div>
       {
-        experience.map((e) => (
+        work.experience.map((e) => (
           <div class="pro-row">
             <span class="when">{e.when}</span>
             <div>
               <b>{e.orgUrl ? <a class="u" href={e.orgUrl} target="_blank" rel="noopener">{e.org}</a> : e.org}</b> · {e.role}
-              <p>{e.text}</p>
+              <p><Rich text={e.text} /></p>
             </div>
           </div>
         ))
@@ -41,7 +35,7 @@ import { LINKS, SITE } from "../config";
     <h2>Tools</h2>
     <div>
       {
-        tools.map((t) => (
+        work.tools.map((t) => (
           <div class="pro-row">
             <span class="when">{t.group}</span>
             <div class="chips">
@@ -52,8 +46,6 @@ import { LINKS, SITE } from "../config";
       }
     </div>
 
-    <p class="built">
-      This website itself is built using FastAPI and Astro, hosted on AWS, and protected by Cloudflare.
-    </p>
+    <p class="built"><Rich text={work.built} /></p>
   </section>
 </Base>
