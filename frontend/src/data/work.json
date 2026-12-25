@@ -1,0 +1,89 @@
+{
+  "intro": [
+    "Information Technology (Honours) student @ [University of Technology Sydney](https://www.uts.edu.au/), with a double major in Data Analytics and Networking and Cybersecurity (6.33/7 GPA).",
+    "I'm also an incoming Software Engineering Intern @ [Pertamina](https://www.pertamina.com/en), where I will be joining their Digital Analytics Solution team for 3 months."
+  ],
+  "experience": [
+    {
+      "when": "Incoming",
+      "org": "Pertamina",
+      "orgUrl": "https://www.pertamina.com/en",
+      "role": "Software Engineering Intern",
+      "text": "Digital Analytics Solution team, for 3 months."
+    },
+    {
+      "when": "2026",
+      "org": "Deloitte Case Competition",
+      "orgUrl": "",
+      "role": "Top 5",
+      "text": "Designed a Privacy Act 1988 compliant data pipeline that combines car crash data from multiple states, so federal policymakers can measure how well the Towards Zero policy is working."
+    },
+    {
+      "when": "2025",
+      "org": "International Datathon",
+      "orgUrl": "",
+      "role": "Finalist",
+      "text": "Analysis of tariff and cargo data for Hong Kong International Airport. The findings are under NDA."
+    }
+  ],
+  "tools": [
+    {
+      "group": "Machine learning",
+      "items": [
+        "Python",
+        "PyTorch",
+        "fast.ai",
+        "OpenCV",
+        "TinyML",
+        "Ollama",
+        "ChromaDB"
+      ],
+      "learning": false
+    },
+    {
+      "group": "Data",
+      "items": [
+        "PostgreSQL",
+        "Snowflake",
+        "SurrealDB",
+        "Excel",
+        "Tableau",
+        "Power BI"
+      ],
+      "learning": false
+    },
+    {
+      "group": "Backend and web",
+      "items": [
+        "FastAPI",
+        "React",
+        "uv"
+      ],
+      "learning": false
+    },
+    {
+      "group": "Cloud and DevOps",
+      "items": [
+        "AWS EC2",
+        "Elastic Beanstalk",
+        "RDS",
+        "Azure",
+        "Docker",
+        "Docker Compose",
+        "Linux",
+        "Cloudflare"
+      ],
+      "learning": false
+    },
+    {
+      "group": "Learning now",
+      "items": [
+        "Kubernetes",
+        "CI/CD",
+        "Infrastructure as code"
+      ],
+      "learning": true
+    }
+  ],
+  "built": "This website itself is built using FastAPI and Astro, hosted on AWS, and protected by Cloudflare."
+}

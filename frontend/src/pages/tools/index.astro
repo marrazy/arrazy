@@ -20,7 +20,11 @@ const tools: Array<{ id: string; href: string; name: string; about: string }> = 
         </a>
       ))
     }
-    <a class="card" href="/tools/accounts/" id="accounts-card" hidden>
+    <a class="card" href="/tools/site/" data-admin-only hidden>
+      <h2>Site</h2>
+      <p class="note">Edit the home page, work, projects, writings and playlist.</p>
+    </a>
+    <a class="card" href="/tools/accounts/" data-admin-only hidden>
       <h2>Accounts</h2>
       <p class="note">Make accounts for other people and choose which tools they can use.</p>
     </a>
@@ -42,7 +46,7 @@ const tools: Array<{ id: string; href: string; name: string; about: string }> = 
       card.hidden = !me.tools.includes(card.dataset.id!);
       if (!card.hidden) shown++;
     });
-    document.getElementById("accounts-card")!.hidden = !me.is_superuser;
+    document.querySelectorAll<HTMLElement>("[data-admin-only]").forEach((card) => (card.hidden = !me.is_superuser));
     document.getElementById("no-tools")!.hidden = shown > 0 || me.is_superuser;
   });
 </script>

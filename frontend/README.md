@@ -24,17 +24,14 @@ PUBLIC_API_URL=http://127.0.0.1:8000/v1
 | To change | Edit |
 | --- | --- |
 | Name, email, links, API address, time zone | `src/config.ts` |
-| Home page text | `src/pages/index.astro` |
-| Work intro | `src/pages/work.astro` |
-| Experience and tools | `src/data/about.ts` |
-| Projects | `src/data/projects.ts` |
+| Home, Work, Projects, Writings, Playlist | The site dashboard at `/tools/site/` (see below). It saves to `src/data/*.json`, `src/content/writings/` and `backend/src/api/data/playlist.json` |
 | Colours, fonts, spacing | `src/styles/global.css` |
 | Sidebar menu | `NAV` in `src/config.ts` |
 | Tools (behind the login) | `src/pages/tools/`, with the login in `src/layouts/Tools.astro` |
 
 ## Add a post
 
-Make a new file in `src/content/writings/`. The file name becomes the address,
+The easiest way is the site dashboard (`/tools/site/`, Writings). To do it by hand, make a new file in `src/content/writings/`. The file name becomes the address,
 so `my-first-post.md` opens at `/writings/my-first-post/`.
 
 ```md
@@ -121,9 +118,31 @@ cd ~/deploy && docker compose exec -w /app/src backend python -m api.create_user
 Admins can only be made on the server, and the website can't turn off or delete an admin,
 so you can't lock yourself out by mistake.
 
+### Site dashboard
+
+`/tools/site/` (admins only) edits the home page, work, projects, writings and playlist.
+Each save is a commit on `main` made with your GitHub token, and the site rebuilds by itself in
+about 2 minutes. Every change is in the git history, so you can undo anything there.
+
+Set it up once:
+
+1. On GitHub: Settings → Developer settings → Fine-grained tokens → Generate new token.
+   Only this repository, with **Contents: Read and write**.
+2. Add `GITHUB_TOKEN=<the token>` to `~/deploy/backend.env` on the server, then
+   `cd ~/deploy && docker compose up -d backend`.
+
+In text, write `[words](https://...)` for a link. On the home page, `{avatar}` shows your photo,
+`{time}` the live clock, and a paragraph with only `{spotify}` shows the live music line.
+
 To test the login locally, use `PUBLIC_API_URL=http://localhost:8000/v1`, not `127.0.0.1`.
 The browser only sends the login cookie when both addresses use the same name.
 
 ## Add albums to Playlist
 
-Albums come from the backend, in `backend/src/api/data/playlist.json`. Paste Spotify album links there.
+Use the site dashboard (`/tools/site/`, Playlist), or paste Spotify album links into `backend/src/api/data/playlist.json` yourself.
+
+## Versions
+
+The site has one version number, in `frontend/package.json` and `backend/pyproject.toml` (keep them
+the same). Bump it in each pull request: the last number for a fix (1.1.0 → 1.1.1), the middle for a
+new feature (1.1.0 → 1.2.0). When it changes on `main`, GitHub tags a release by itself (`.github/workflows/release.yml`).
