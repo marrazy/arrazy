@@ -1,6 +1,6 @@
 """Attendance log for PKL, at arrazy.com/tools/attendance.
 
-Every route needs a login, and every query only touches the logged in account's own rows.
+Every route needs a login to an account that may use this tool, and every query only touches the logged in account's own rows.
 
 GET    /v1/attendance/profile        the details printed at the top of the logbook
 PUT    /v1/attendance/profile        save them
@@ -24,10 +24,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.access import require_tool
 from api.db import AttendanceEntry, AttendanceProfile, User, get_session
 from api.routers.auth import current_user
 
-router = APIRouter(prefix="/attendance", tags=["attendance"])
+router = APIRouter(prefix="/attendance", tags=["attendance"], dependencies=[Depends(require_tool("attendance"))])
 
 PAGE_SIZE = 10
 MAX_WORDS = 100

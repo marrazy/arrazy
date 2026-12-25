@@ -5,12 +5,17 @@ from openpyxl import load_workbook
 
 from api.app import app
 from api.create_user import create_user
+from api.db import UserTool, session_maker
 
 PASSWORD = "a long enough password"
 
 
-async def logged_in(email: str) -> httpx.AsyncClient:
-    await create_user(email, PASSWORD)
+async def logged_in(email: str, tool: bool = True) -> httpx.AsyncClient:
+    user = await create_user(email, PASSWORD)
+    if tool:
+        async with session_maker() as session:
+            session.add(UserTool(user_id=user.id, tool="attendance"))
+            await session.commit()
     c = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test")
     await c.post("/v1/auth/login", data={"username": email, "password": PASSWORD})
     return c
@@ -19,6 +24,13 @@ async def logged_in(email: str) -> httpx.AsyncClient:
 async def test_needs_a_login():
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://test") as c:
         assert (await c.get("/v1/attendance/entries")).status_code == 401
+
+
+async def test_needs_the_tool():
+    me = await logged_in("no-tool@example.com", tool=False)
+    assert (await me.get("/v1/attendance/entries")).status_code == 403
+    assert (await me.get("/v1/users/me")).json()["tools"] == []
+    await me.aclose()
 
 
 async def test_entries_pages_months_and_privacy():
