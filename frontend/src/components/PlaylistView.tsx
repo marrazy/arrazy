@@ -22,7 +22,7 @@ export default function PlaylistView() {
       {/* Each artist asks for room for its albums (--n), so small ones sit side by side when they fit */}
       <div className="artists">
       {data.artists.map((artist) => (
-        <div className="artist" key={artist.name} style={{ "--n": artist.albums.length } as CSSProperties}>
+        <div className={artist.albums.length === 1 ? "artist solo" : "artist"} key={artist.name} style={{ "--n": artist.albums.length } as CSSProperties}>
           <h2>{artist.name}</h2>
           <div className="albums">
             {artist.albums.map((al) => (
@@ -39,7 +39,6 @@ export default function PlaylistView() {
                   {al.tracks.map((t, i) => (
                     <li key={i}>
                       {t.url ? <a href={t.url} target="_blank" rel="noopener">{t.title}</a> : t.title}
-                      {t.artists.length > 0 && <span className="alt">{t.artists.join(", ")}</span>}
                     </li>
                   ))}
                 </ul>

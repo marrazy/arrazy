@@ -2,14 +2,15 @@
 import Base from "../../layouts/Base.astro";
 import { getCities, getPhotos, hasRealPhotos } from "../../lib/photos";
 
-// /life/ shows every photo, /life/<city>/ shows one city
+// /photos/ shows every photo, /photos/<city>/ shows one city
 export function getStaticPaths() {
   return [{ params: { city: undefined } }, ...getCities().map((c) => ({ params: { city: c.slug } }))];
 }
 
 const { city } = Astro.params;
 const photos = getPhotos().filter((p) => !city || p.slug === city);
-const cityName = city ? getCities().find((c) => c.slug === city)?.name : undefined;
+const cities = [{ slug: undefined, name: "All" }, ...getCities()];
+const cityName = city && cities.find((c) => c.slug === city)?.name;
 
 // How far each photo is pushed down, picked from its file path so the layout looks scattered
 // but stays the same on every build. Change these numbers to make it busier or calmer.
@@ -23,8 +24,13 @@ const tiles = photos.map((p) => ({
 }));
 ---
 
-<Base title={cityName ? `Life · ${cityName}` : "Life"}>
-  <h1 class="title">{cityName ?? "Life"}</h1>
+<Base title={cityName ? `Photos · ${cityName}` : "Photos"} wide>
+  <h1 class="title">Photos</h1>
+  <nav class="cities" aria-label="City">
+    {cities.map((c) => (
+      <a href={c.slug ? `/photos/${c.slug}/` : "/photos/"} aria-current={c.slug === city ? "page" : undefined}>{c.name}</a>
+    ))}
+  </nav>
   {!hasRealPhotos() && <p class="note">These are empty frames. Upload photos to R2 and run Sync photos, and they show up here.</p>}
   <div class="grid">
     {
@@ -41,7 +47,7 @@ const tiles = photos.map((p) => ({
               <img
                 src={t.image.src}
                 srcset={t.image.srcset}
-                sizes="(max-width: 820px) 50vw, 25vw"
+                sizes="(max-width: 599px) 50vw, 250px"
                 width={t.image.width}
                 height={t.image.height}
                 alt={t.alt}

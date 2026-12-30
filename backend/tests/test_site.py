@@ -31,7 +31,7 @@ async def test_site_editing(monkeypatch):
     monkeypatch.setattr(settings, "github_token", "t")
 
     # only content files, never code
-    for path in ["frontend/src/config.ts", "frontend/src/content/writings/../x.md", ".github/workflows/x.yml"]:
+    for path in ["frontend/src/config.ts", "frontend/src/data/../x.json", ".github/workflows/x.yml"]:
         assert (await admin.get("/v1/admin/site/file", params={"path": path})).status_code == 400
 
     with respx.mock as mock:
@@ -58,18 +58,4 @@ async def test_site_editing(monkeypatch):
         mock.put(GH + img).respond(json={"content": {"sha": "i1"}})
         r = await admin.put("/v1/admin/site/file", json={"path": img, "base64": "iVBORw0KGgo="})
         assert r.json() == {"sha": "i1"} and "sha" not in json.loads(mock.calls.last.request.content)
-
-        posts = "frontend/src/content/writings"
-        mock.get(GH + posts).respond(json=[
-            {"name": "a.md", "path": posts + "/a.md", "sha": "p1", "type": "file"},
-            {"name": "images", "path": posts + "/images", "sha": "d", "type": "dir"},
-        ])
-        assert (await admin.get("/v1/admin/site/dir", params={"path": posts})).json() == [
-            {"name": "a.md", "path": posts + "/a.md", "sha": "p1"}
-        ]
-        assert (await admin.get("/v1/admin/site/dir", params={"path": "backend"})).status_code == 400
-
-        delete = mock.delete(GH + posts + "/a.md").respond(json={})
-        assert (await admin.delete("/v1/admin/site/file", params={"path": posts + "/a.md", "sha": "p1"})).status_code == 204
-        assert json.loads(delete.calls.last.request.content)["sha"] == "p1"
     await admin.aclose()

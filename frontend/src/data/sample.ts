@@ -1,6 +1,6 @@
 // Shown only when api.arrazy.com can't be reached (for example when it's down),
 // so the page never looks broken.
-import type { NowPlaying, Playlist, TopArtist } from "../lib/api";
+import type { NowPlaying, Playlist } from "../lib/api";
 
 export const sampleNowPlaying: NowPlaying = {
   playing: true,
@@ -11,8 +11,6 @@ export const sampleNowPlaying: NowPlaying = {
   album_art: null,
   url: null,
 };
-
-export const sampleTopArtist: TopArtist = { name: "underscores", image: null, url: null, hours: null };
 
 const t = (title: string, artists = "Artist Name") => ({ title, artists: artists.split(", "), url: null });
 

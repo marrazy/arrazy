@@ -12,7 +12,7 @@ const image = (file: string) => images[`../assets/projects/${file}`]?.default;
 
 <Base title="Projects">
   <h1 class="title">Projects</h1>
-  <div class="rows">
+  <div>
     {
       projects.map((p, i) => (
         <details class="row" open={i === 0}>
@@ -27,8 +27,8 @@ const image = (file: string) => images[`../assets/projects/${file}`]?.default;
                 <Image
                   src={image(p.image)!}
                   alt={p.imageAlt}
-                  widths={[780, 1560]}
-                  sizes="(max-width: 820px) 100vw, 780px"
+                  widths={[640, 1280]}
+                  sizes="(max-width: 680px) 100vw, 640px"
                   loading={i === 0 ? "eager" : "lazy"}
                 />
               </a>
@@ -38,7 +38,7 @@ const image = (file: string) => images[`../assets/projects/${file}`]?.default;
             {p.links.length > 0 && (
               <p class="row-links">
                 {p.links.map((l) => (
-                  <a class="link" href={l.href} target="_blank" rel="noopener">{l.text} ↗</a>
+                  <a class="u" href={l.href} target="_blank" rel="noopener">{l.text} ↗</a>
                 ))}
               </p>
             )}

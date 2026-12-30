@@ -1,121 +1,102 @@
 ---
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
 import Base from "../layouts/Base.astro";
-import MusicLine from "../components/MusicLine";
 import Rich from "../components/Rich.astro";
+import NowPlaying from "../components/NowPlaying";
+import HomeAlbums from "../components/HomeAlbums";
+import Capybara from "../assets/capybara.svg";
 import home from "../data/home.json"; // edited in the site dashboard, /tools/site
-import { LINKS } from "../config";
+import { SITE } from "../config";
+import { SKILL_ICONS } from "../lib/icons";
+import { getPhotos, photoUrl } from "../lib/photos";
+
+const images = import.meta.glob<{ default: ImageMetadata }>("../assets/projects/*", { eager: true });
+const shot = (file: string) => images[`../assets/projects/${file}`]?.default;
+// Skip photos that were deleted from R2 since they were picked
+const keys = new Set(getPhotos().map((p) => p.id));
+const photos = home.photos.filter((p) => keys.has(p.key));
 ---
 
 <Base>
-  <section class="home">
-    {
-      home.paragraphs.map((text, i) =>
-        // A paragraph that is only {spotify} is the live music line. The first one is the big greeting.
-        text.trim() === "{spotify}" ? <MusicLine client:load /> : <p class:list={{ hello: i === 0 }}><Rich text={text} /></p>,
-      )
-    }
-    <a class="out u" href={LINKS.github} target="_blank" rel="noopener">GitHub ↗</a>
+  <section class="hero">
+    <Capybara class="capy" role="img" aria-label="Pixel art capybara" />
+    <p class="intro"><Rich text={home.intro} /></p>
+    <p class="hi"><Rich text={home.contact} /></p>
   </section>
 
-  <!-- Inline so it runs before the first paint, otherwise the text would flash before typing -->
-  <script is:inline>
-    // Types the landing page text out, once per browser tab.
-    // The text is never changed: the part not "typed" yet is painted transparent with the
-    // CSS Custom Highlight API, so nothing moves and the live parts (music, clock) keep working.
-    // Skipped for reduced motion and in browsers without highlights. Click, key or scroll finishes it.
-    (() => {
-      const home = document.querySelector(".home");
-      const DURATION = 1600; // ms for the whole page, however long the text is
-      const MARKED = "a, .pick, .avatar"; // things with an underline or image, shown once reached
-      if (!home || !window.CSS?.highlights || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      try {
-        if (sessionStorage.getItem("home-typed")) return;
-        sessionStorage.setItem("home-typed", "1");
-      } catch {}
-
-      const untyped = new Range();
-      CSS.highlights.set("untyped", new Highlight(untyped));
-      home.classList.add("typing");
-      const caret = document.createElement("span");
-      caret.className = "type-caret";
-      caret.setAttribute("aria-hidden", "true");
-      document.body.append(caret);
-
-      // Calls each(node, offset, n) for every visible character, counting a run of spaces and
-      // line breaks as one (as the browser shows it). Stops early if each returns false.
-      function walk(each) {
-        const walker = document.createTreeWalker(home, NodeFilter.SHOW_TEXT, {
-          acceptNode: (n) => (n.parentElement.closest("script, style, template") ? 2 : 1),
-        });
-        let n = 0;
-        let lastWasSpace = true;
-        for (let node; (node = walker.nextNode()); ) {
-          for (let i = 0; i < node.data.length; i++) {
-            const space = /\s/.test(node.data[i]);
-            if (space && lastWasSpace) continue;
-            lastWasSpace = space;
-            if (each(node, i, n++) === false) return;
-          }
-        }
+  <section class="sec" id="projects">
+    <h2>Select Projects</h2>
+    <div class="items">
+      {
+        home.projects.map((p) => (
+          <a class="item project" href={p.link} target="_blank" rel="noopener">
+            <span><b>{p.name}</b> <span class="muted">— {p.text}</span></span>
+            {p.link.startsWith("https://github.com/") ? (
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
+            )}
+            {shot(p.image) && (
+              <span class="shot"><Image src={shot(p.image)!} alt="" width={420} densities={[1, 2]} /></span>
+            )}
+          </a>
+        ))
       }
+    </div>
+  </section>
 
-      let total = 0;
-      walk(() => { total++; });
-      let start = performance.now();
-      const finish = () => { start = -Infinity; };
-      for (const type of ["pointerdown", "keydown", "wheel", "touchmove"]) {
-        addEventListener(type, finish, { once: true, passive: true });
+  <section class="sec">
+    <h2>Photos</h2>
+    <div class="strip">
+      {
+        photos.map((p) => (
+          <a href="/photos/">
+            <img
+              src={photoUrl(p.key, 400)}
+              srcset={`${photoUrl(p.key, 400)} 400w, ${photoUrl(p.key, 800)} 800w`}
+              sizes="220px"
+              alt={p.alt}
+              style={`object-position: ${p.position || "center"}`}
+              loading="lazy"
+              decoding="async"
+            />
+          </a>
+        ))
       }
+    </div>
+    <a class="more" href="/photos/">See more →</a>
+  </section>
 
-      function place(rect, atEnd) {
-        caret.style.left = `${(atEnd ? rect.right : rect.left) + scrollX}px`;
-        caret.style.top = `${rect.top + scrollY}px`;
-        caret.style.height = `${rect.height}px`;
+  <section class="sec">
+    <h2>Experience</h2>
+    <div class="items">
+      {
+        home.experience.map((job) => (
+          <div class="item">
+            <span><b>{job.org}</b> <span class="muted">— {job.role}</span></span>
+            <span class="muted">{job.when}</span>
+            <ul class="skills">
+              {job.skills.map((skill) => (
+                <li>
+                  {SKILL_ICONS[skill] && <svg viewBox="0 0 24 24" aria-hidden="true" set:html={SKILL_ICONS[skill]} />}
+                  {skill}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
       }
+    </div>
+    <a class="more" href={SITE.resume} target="_blank" rel="noopener">Check resume →</a>
+  </section>
 
-      function frame(now) {
-        const shown = Math.floor(((now - start) / DURATION) * total);
-        let next = null;
-        let last = null;
-        let lastMarked = null;
-        walk((node, i, n) => {
-          if (n >= shown) {
-            next = [node, i];
-            return false;
-          }
-          last = [node, i];
-          const el = node.parentElement.closest(MARKED);
-          // Leave the music line alone until React has taken it over (astro-island loses "ssr")
-          if (el && el !== lastMarked && home.contains(el) && !el.closest("astro-island[ssr]")) {
-            el.classList.add("typed");
-            lastMarked = el;
-          }
-        });
+  <section class="sec">
+    <h2>Playlist</h2>
+    <NowPlaying client:load />
+    <HomeAlbums client:visible links={home.albums} />
+    <a class="more" href="/playlist/">See more →</a>
+  </section>
 
-        const r = new Range();
-        if (next) {
-          untyped.setStart(next[0], next[1]);
-          untyped.setEnd(home, home.childNodes.length);
-          r.setStart(next[0], next[1]);
-          r.setEnd(next[0], next[1] + 1);
-          place(r.getBoundingClientRect(), false);
-          requestAnimationFrame(frame);
-          return;
-        }
-
-        // Done
-        CSS.highlights.delete("untyped");
-        home.classList.remove("typing");
-        if (last) {
-          r.setStart(last[0], last[1]);
-          r.setEnd(last[0], last[1] + 1);
-          place(r.getBoundingClientRect(), true);
-        }
-        caret.classList.add("done");
-        setTimeout(() => caret.remove(), 1200);
-      }
-      // First step right away (not on the next frame), so the text is hidden before the first paint
-      frame(performance.now());
-    })();
-  </script>
+  <footer class="foot">Built with Astro, Vite, hosted on AWS.</footer>
 </Base>

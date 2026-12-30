@@ -23,38 +23,18 @@ PUBLIC_API_URL=http://127.0.0.1:8000/v1
 
 | To change | Edit |
 | --- | --- |
-| Name, email, links, API address, time zone | `src/config.ts` |
-| Home, Work, Projects, Writings, Playlist | The site dashboard at `/tools/site/` (see below). It saves to `src/data/*.json`, `src/content/writings/` and `backend/src/api/data/playlist.json` |
-| Colours, fonts, spacing | `src/styles/global.css` |
-| Sidebar menu | `NAV` in `src/config.ts` |
+| Name, menu, API address | `src/config.ts` |
+| Home, Projects, Playlist | The site dashboard at `/tools/site/` (see below). It saves to `src/data/*.json` and `backend/src/api/data/playlist.json` |
+| Colours (dark and light), fonts, spacing | `src/styles/global.css` |
+| Skill logos in Experience | `src/lib/icons.ts` |
+| Resume | `public/MARRAZY_RESUME.pdf` |
 | Tools (behind the login) | `src/pages/tools/`, with the login in `src/layouts/Tools.astro` |
 
-## Add a post
-
-The easiest way is the site dashboard (`/tools/site/`, Writings). To do it by hand, make a new file in `src/content/writings/`. The file name becomes the address,
-so `my-first-post.md` opens at `/writings/my-first-post/`.
-
-```md
----
-title: My first post
-lede: One line that sums it up.
-tag: Engineering
-date: 2026-11-20
-image: ./images/my-first-post.jpg
----
-
-Write the post here in Markdown.
-```
-
-- Leave out `date` to show "Coming soon".
-- Leave out `image` to show an empty frame. Put images in `src/content/writings/images/`.
-- Posts are sorted newest first, and the № numbers update by themselves.
-
-## Add photos to Life
+## Add photos
 
 Photos live in Cloudflare R2 (bucket `arrazy-photos`, served at https://img.arrazy.com), not in this repo.
 Each folder in the bucket is a city: `jakarta/IMG_0808.jpg` shows under Jakarta, and `hong-kong/`
-shows as "Hong Kong" with its own page at `/life/hong-kong/`. Photos are shown and numbered in file
+shows as "Hong Kong" with its own page at `/photos/hong-kong/`. Photos are shown and numbered in file
 name order (numbers compared as numbers), so name files `01-...`, `02-...` to control the order.
 Cloudflare resizes and converts them on the fly, so upload the originals.
 
@@ -120,7 +100,7 @@ so you can't lock yourself out by mistake.
 
 ### Site dashboard
 
-`/tools/site/` (admins only) edits the home page, work, projects, writings and playlist.
+`/tools/site/` (admins only) edits the home page, projects and playlist.
 Each save is a commit on `main` made with your GitHub token, and the site rebuilds by itself in
 about 2 minutes. Every change is in the git history, so you can undo anything there.
 
@@ -131,8 +111,9 @@ Set it up once:
 2. Add `GITHUB_TOKEN=<the token>` to `~/deploy/backend.env` on the server, then
    `cd ~/deploy && docker compose up -d backend`.
 
-In text, write `[words](https://...)` for a link. On the home page, `{avatar}` shows your photo,
-`{time}` the live clock, and a paragraph with only `{spotify}` shows the live music line.
+In text, write `[words](https://...)` for a link.
+
+The menu's "Projects" goes to Select Projects on the home page. The longer list is still at `/projects/`.
 
 To test the login locally, use `PUBLIC_API_URL=http://localhost:8000/v1`, not `127.0.0.1`.
 The browser only sends the login cookie when both addresses use the same name.
