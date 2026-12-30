@@ -12,8 +12,6 @@ export type NowPlaying = {
   played_at?: string | null;
 };
 
-export type TopArtist = { name: string | null; image: string | null; url: string | null; hours: number | null };
-
 export type Track = { title: string; artists: string[]; url: string | null };
 export type Album = { title: string; year: string; image: string | null; url: string | null; tracks: Track[] };
 export type Playlist = { artists: Array<{ name: string; albums: Album[] }> };

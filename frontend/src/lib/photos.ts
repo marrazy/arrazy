@@ -2,7 +2,7 @@ import { SITE } from "../config";
 import list from "../data/photos.json";
 
 /*
-  Photos for the Life page live in Cloudflare R2 (bucket "arrazy-photos", served at img.arrazy.com),
+  Photos live in Cloudflare R2 (bucket "arrazy-photos", served at img.arrazy.com),
   one folder per city, for example:
     jakarta/IMG_0808.jpg
     hong-kong/night-market.jpg

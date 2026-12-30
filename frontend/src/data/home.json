@@ -1,9 +1,97 @@
 {
-  "paragraphs": [
-    "hi, my name is {avatar} muhammad alfatih arrazy.",
-    "currently studying info tech @ [uts](https://www.uts.edu.au/), studying data analytics, networking, and cybersecurity, but most of my interests are in data analytics and engineering.",
-    "{spotify}",
-    "i like strolling around town while i think, and some of those thoughts turn into [things i make](/projects/), [writing](/writings/), or snippets of [photographs](/life/). {time}",
-    "if you are interested in my career or work, check my [github page](https://github.com/marrazy) or [professional work](/work/). i'm currently an incoming software engineer intern @ [pertamina](https://www.pertamina.com/en)."
+  "intro": "I currently do software/data at [Pertamina](https://www.pertamina.com/en), and I'm an information technology student at [UTS](https://www.uts.edu.au/). My interests span data engineering, software engineering, and data analytics.",
+  "contact": "Say hi on [GitHub](https://github.com/marrazy) or [LinkedIn](https://www.linkedin.com/in/marrazy).",
+  "projects": [
+    {
+      "name": "Adi",
+      "text": "Track your finance by texting on WhatsApp",
+      "link": "https://adi.arrazy.com",
+      "image": "adi.webp"
+    },
+    {
+      "name": "Storygen",
+      "text": "Make interactive stories with AI",
+      "link": "https://github.com/marrazy/Storygen",
+      "image": ""
+    },
+    {
+      "name": "Atlas",
+      "text": "Interactive dashboard for Norwegian oil production",
+      "link": "https://atlas.arrazy.com",
+      "image": "atlas-banner.png"
+    },
+    {
+      "name": "Eagle 2",
+      "text": "Discord bot tracking Helldivers 2 API",
+      "link": "https://github.com/marrazy/eagle2",
+      "image": "eagle-2.webp"
+    }
+  ],
+  "photos": [
+    {
+      "key": "brisbane/IMG_7354.jpeg",
+      "alt": "Two rainbow lorikeets on a bench, Brisbane",
+      "position": "50% 45%"
+    },
+    {
+      "key": "hong-kong/IMG_3768.jpeg",
+      "alt": "Hong Kong skyline lit up at night",
+      "position": "50% 62%"
+    },
+    {
+      "key": "sydney/IMG_6471.jpeg",
+      "alt": "Fish in a deep blue aquarium, Sydney",
+      "position": "60% 55%"
+    },
+    {
+      "key": "melbourne/IMG_2416.jpeg",
+      "alt": "Flinders Street Station, Melbourne",
+      "position": "50% 45%"
+    },
+    {
+      "key": "sydney/IMG_8098.jpeg",
+      "alt": "Wide sky over the mountains near Sydney",
+      "position": "50% 78%"
+    }
+  ],
+  "experience": [
+    {
+      "org": "Pertamina",
+      "role": "Software/Data Engineering Intern",
+      "when": "2026-now",
+      "skills": [
+        ".NET",
+        "Git",
+        "React",
+        "SQL",
+        "AWS"
+      ]
+    },
+    {
+      "org": "PC Society @ UTS",
+      "role": "Technical Associate",
+      "when": "2025-2026",
+      "skills": [
+        "Docker",
+        "Linux",
+        "React"
+      ]
+    },
+    {
+      "org": "AIESEC",
+      "role": "Team Manager, Global Volunteers",
+      "when": "2024",
+      "skills": [
+        "Excel",
+        "Team management",
+        "Salesforce"
+      ]
+    }
+  ],
+  "albums": [
+    "https://open.spotify.com/album/1qSS0T6Ffrb3rFVpizzOuk",
+    "https://open.spotify.com/album/0rsCXQ9QyrLaTc2a5fvsZR",
+    "https://open.spotify.com/album/77CZUF57sYqgtznUe3OikQ",
+    "https://open.spotify.com/album/3QITXlmmt93E176jzVqKUb"
   ]
 }

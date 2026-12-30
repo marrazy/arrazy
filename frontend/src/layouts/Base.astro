@@ -1,24 +1,30 @@
 ---
 import "@fontsource-variable/inter";
+import "@fontsource-variable/inter/wght-italic.css";
 import "../styles/global.css";
-import Sidebar from "../components/Sidebar.astro";
+import Header from "../components/Header.astro";
+import Water from "../components/Water.astro";
 import { SITE } from "../config";
 
 interface Props {
   title?: string;
   description?: string;
+  wide?: boolean; // Photos and Playlist need more room than text
 }
-const { title, description = SITE.description } = Astro.props;
+const { title, description = SITE.description, wide = false } = Astro.props;
 const pageTitle = title ? `${title} · Arzy` : SITE.title;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <!-- Inline so the saved light mode is set before the first paint. Dark is the default. -->
+    <script is:inline>
+      try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}
+    </script>
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -27,10 +33,13 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
   </head>
-  <body>
-    <Sidebar />
-    <main>
-      <slot />
-    </main>
+  <body class:list={{ wide }}>
+    <Water half={wide ? 520 : 350} />
+    <div class="col">
+      <Header />
+      <main>
+        <slot />
+      </main>
+    </div>
   </body>
 </html>

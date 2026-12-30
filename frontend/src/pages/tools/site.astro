@@ -1,9 +1,9 @@
 ---
-// Site dashboard: edit Home, Work, Projects, Writings and Playlist without touching code.
+// Site dashboard: edit Home, Projects and Playlist without touching code.
 // Saves go through the backend (api/routers/site.py) as commits on main, and the site rebuilds itself.
 import Tools from "../../layouts/Tools.astro";
 
-const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
+const tabs = ["Home", "Projects", "Playlist"];
 ---
 
 <Tools title="Site" admin>
@@ -45,10 +45,9 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
   type Field = {
     key: string;
     label: string;
-    type: "text" | "area" | "paras" | "lines" | "links" | "check" | "date" | "image" | "list";
+    type: "text" | "area" | "paras" | "lines" | "links" | "image" | "list";
     hint?: string;
     dir?: string; // image: the folder it is uploaded to
-    prefix?: string; // image: put before the file name, like "./images/"
     item?: Field[]; // list: the fields of one item
     title?: (item: any) => string; // list: the row text
   };
@@ -59,43 +58,44 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
     home: {
       path: "frontend/src/data/home.json",
       fields: [
+        { key: "intro", label: "Intro", type: "area", hint: LINKS },
+        { key: "contact", label: "Contact line", type: "area", hint: LINKS },
         {
-          key: "paragraphs",
-          label: "Text",
-          type: "paras",
-          hint: `One paragraph per block, with an empty line between. ${LINKS} {avatar} shows your photo, {time} the live clock, and a paragraph with only {spotify} is the live music line.`,
+          key: "projects",
+          label: "Select projects",
+          type: "list",
+          title: (p) => p.name,
+          item: [
+            { key: "name", label: "Name", type: "text" },
+            { key: "text", label: "Text", type: "text" },
+            { key: "link", label: "Link", type: "text" },
+            { key: "image", label: "Screenshot", type: "image", dir: "frontend/src/assets/projects", hint: "Shown when the mouse is on the project" },
+          ],
         },
-      ],
-    },
-    work: {
-      path: "frontend/src/data/work.json",
-      fields: [
-        { key: "intro", label: "Intro", type: "paras", hint: `An empty line starts a new paragraph. ${LINKS}` },
+        {
+          key: "photos",
+          label: "Photos",
+          type: "list",
+          title: (p) => p.alt || p.key,
+          item: [
+            { key: "key", label: "Photo", type: "text", hint: "Folder and file name in R2, like sydney/IMG_6471.jpeg. The row is made for five photos." },
+            { key: "alt", label: "Description", type: "text", hint: "For screen readers" },
+            { key: "position", label: "Part to show", type: "text", hint: "Across and down, like 50% 45%. Empty shows the middle." },
+          ],
+        },
         {
           key: "experience",
           label: "Experience",
           type: "list",
           title: (e) => `${e.when} · ${e.org}`,
           item: [
-            { key: "when", label: "When", type: "text", hint: "A year, or a word like Incoming" },
             { key: "org", label: "Organisation", type: "text" },
-            { key: "orgUrl", label: "Organisation link", type: "text" },
             { key: "role", label: "Role", type: "text" },
-            { key: "text", label: "Text", type: "area", hint: LINKS },
+            { key: "when", label: "When", type: "text", hint: "Like 2025-2026" },
+            { key: "skills", label: "Skills", type: "lines", hint: "One per line. Logos come from src/lib/icons.ts." },
           ],
         },
-        {
-          key: "tools",
-          label: "Tools",
-          type: "list",
-          title: (t) => t.group,
-          item: [
-            { key: "group", label: "Group", type: "text" },
-            { key: "items", label: "Tools", type: "lines", hint: "One per line" },
-            { key: "learning", label: "Still learning these (shown lighter)", type: "check" },
-          ],
-        },
-        { key: "built", label: "Last line", type: "text" },
+        { key: "albums", label: "Albums", type: "lines", hint: "Four Spotify album links, one per line. They must be in the playlist too." },
       ],
     },
     projects: {
@@ -135,16 +135,6 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
       ],
     },
   };
-  const POSTS = "frontend/src/content/writings";
-  const POST_FIELDS: Field[] = [
-    { key: "title", label: "Title", type: "text" },
-    { key: "slug", label: "Address", type: "text", hint: "The end of the link: /writings/<this>/. Made from the title if empty. Can't change later." },
-    { key: "lede", label: "One-line summary", type: "text" },
-    { key: "tag", label: "Tag", type: "text", hint: "Like Engineering" },
-    { key: "date", label: "Date", type: "date", hint: 'Leave empty to show "Coming soon"' },
-    { key: "image", label: "Image", type: "image", dir: `${POSTS}/images`, prefix: "./images/" },
-    { key: "body", label: "Post", type: "area", hint: "Markdown: # heading, **bold**, [link](https://...)" },
-  ];
 
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...kids: (Node | string)[]) {
@@ -208,10 +198,6 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
   function field(f: Field, value: any, onChange: () => void): [HTMLElement, () => any] {
     const id = `f-${f.key}-${Math.random().toString(36).slice(2, 7)}`;
     const hint = f.hint ? el("p", { className: "small muted", textContent: f.hint }) : "";
-    if (f.type === "check") {
-      const input = el("input", { type: "checkbox", checked: !!value, onchange: onChange });
-      return [el("label", { className: "check" }, input, el("span", { textContent: f.label })), () => input.checked];
-    }
     if (f.type === "image") {
       const input = el("input", { id, type: "text", value: value ?? "", oninput: onChange, placeholder: "No image" });
       const picker = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: true });
@@ -227,7 +213,7 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
         note.textContent = "Uploading…";
         try {
           await writeFile({ path: `${f.dir}/${name}`, base64: await fileToBase64(file) });
-          input.value = (f.prefix ?? "") + name;
+          input.value = name;
           note.textContent = "Uploaded.";
           onChange();
         } catch (error) {
@@ -243,8 +229,8 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
     }
     const long = ["area", "paras", "lines", "links"].includes(f.type);
     const input = long
-      ? el("textarea", { id, rows: f.key === "body" && f.type === "area" ? 14 : f.type === "paras" ? 8 : 4, value: toText[f.type]?.(value) ?? value ?? "", oninput: onChange })
-      : el("input", { id, type: f.type === "date" ? "date" : "text", value: value ?? "", oninput: onChange });
+      ? el("textarea", { id, rows: f.type === "paras" ? 8 : 4, value: toText[f.type]?.(value) ?? value ?? "", oninput: onChange })
+      : el("input", { id, type: "text", value: value ?? "", oninput: onChange });
     const box = el("div", { className: "field" }, el("label", { className: "label", htmlFor: id, textContent: f.label }), input, hint);
     return [box, () => (fromText[f.type] ? fromText[f.type](input.value) : input.value.trim())];
   }
@@ -300,7 +286,7 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
   });
   document.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog")!.close()));
 
-  // ---------- a JSON section: Home, Work, Projects, Playlist ----------
+  // ---------- a JSON section: Home, Projects, Playlist ----------
 
   let dirty = false;
   function setDirty(value: boolean, message = "") {
@@ -328,7 +314,7 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
       });
       const add = el("button", { type: "button", className: "btn sm", textContent: `Add to ${f.label.toLowerCase()}` });
       add.onclick = () => {
-        const blank = Object.fromEntries(f.item!.map((x) => [x.key, ["paras", "lines", "links"].includes(x.type) ? [] : x.type === "check" ? false : ""]));
+        const blank = Object.fromEntries(f.item!.map((x) => [x.key, ["paras", "lines", "links"].includes(x.type) ? [] : ""]));
         openItem(`New in ${f.label.toLowerCase()}`, f.item!, blank, (value) => { items.push(value); changed(); draw(); }, null);
       };
       box.replaceChildren(el("p", { className: "label", textContent: f.label }), el("div", { className: "list" }, ...rows), el("div", {}, add));
@@ -363,67 +349,6 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
     };
   }
 
-  // ---------- writings: one Markdown file per post ----------
-
-  // shortcut: reads only one-line "key: value" front matter, which is all the dashboard writes
-  function parsePost(text: string) {
-    const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
-    const data: Record<string, string> = {};
-    for (const line of (m?.[1] ?? "").split(/\r?\n/)) {
-      const cut = line.indexOf(":");
-      if (cut < 0) continue;
-      let value = line.slice(cut + 1).trim();
-      if (value.startsWith('"')) value = JSON.parse(value);
-      else if (value.startsWith("'")) value = value.slice(1, -1).replace(/''/g, "'");
-      data[line.slice(0, cut).trim()] = value;
-    }
-    return { ...data, body: (m ? m[2] : text).replace(/^\n/, "") } as Record<string, string>;
-  }
-  function writePost(p: Record<string, string>) {
-    if (!p.title || !p.lede || !p.tag) throw new Error("Title, summary and tag are needed.");
-    const lines = [`title: ${JSON.stringify(p.title)}`, `lede: ${JSON.stringify(p.lede)}`, `tag: ${JSON.stringify(p.tag)}`];
-    if (p.date) lines.push(`date: ${p.date}`);
-    if (p.image) lines.push(`image: ${JSON.stringify(p.image)}`);
-    return `---\n${lines.join("\n")}\n---\n\n${p.body.trim()}\n`;
-  }
-
-  async function showWritings() {
-    $("save-bar").hidden = true;
-    const files: { name: string; path: string; sha: string }[] = await call(`/admin/site/dir?path=${POSTS}`).then((r) => r.json());
-    const posts: Record<string, string>[] = await Promise.all(
-      files.filter((f) => f.name.endsWith(".md")).map(async (f) => {
-        const file = await readFile(f.path);
-        return { ...parsePost(file.text), slug: f.name.slice(0, -3), path: f.path, sha: file.sha };
-      }),
-    );
-    posts.sort((a, b) => (b.date || "9999").localeCompare(a.date || "9999"));
-    const edit = (post: any) => {
-      const fields = post.path ? POST_FIELDS.filter((f) => f.key !== "slug") : POST_FIELDS;
-      openItem(post.path ? post.title : "New post", fields, post, async (value) => {
-        const slug = post.slug || slugify(value.slug || value.title);
-        if (!slug) throw new Error("Give the post a title.");
-        await writeFile({ path: `${POSTS}/${slug}.md`, text: writePost(value), sha: post.sha });
-        saveMsg.textContent = PUBLISHED;
-        await showWritings();
-      }, post.path ? async () => {
-        await call(`/admin/site/file?path=${encodeURIComponent(post.path)}&sha=${post.sha}`, { method: "DELETE" });
-        await showWritings();
-      } : null);
-    };
-    const add = el("button", { type: "button", className: "btn sm primary", textContent: "New post" });
-    add.onclick = () => edit({ title: "", slug: "", lede: "", tag: "", date: "", image: "", body: "" });
-    const rows = posts.map((post) => {
-      const open = el("button", { type: "button", className: "site-item" }, el("span", { className: "when", textContent: post.date || "Coming soon" }), el("span", { textContent: post.title }));
-      open.onclick = () => edit(post);
-      return el("div", { className: "item-row" }, open);
-    });
-    panel.replaceChildren(
-      el("div", { className: "card-head" }, el("p", { className: "label", textContent: "Posts" }), add),
-      rows.length ? el("div", { className: "list" }, ...rows) : el("p", { className: "note", textContent: "No posts yet." }),
-      el("p", { className: "msg", textContent: saveMsg.textContent ?? "" }),
-    );
-  }
-
   // ---------- tabs ----------
 
   const tabButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-tab]")];
@@ -433,7 +358,7 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
     for (const b of tabButtons) b.setAttribute("aria-pressed", String(b.dataset.tab === name));
     panel.replaceChildren(el("p", { className: "note", textContent: "Loading…" }));
     try {
-      await (name === "writings" ? showWritings() : showSection(name));
+      await showSection(name);
     } catch (error) {
       $("save-bar").hidden = true;
       panel.replaceChildren(el("p", { className: "msg", textContent: (error as Error).message }));
@@ -452,11 +377,9 @@ const tabs = ["Home", "Work", "Projects", "Writings", "Playlist"];
     transition: background-color 150ms var(--ease);
   }
   .site-item:hover { background: var(--raised); }
-  .site-item .when { flex: none; font-family: var(--mono); font-size: 12px; color: var(--muted); }
   .item-row .icon-btn { width: 36px; height: 36px; color: var(--text-2); }
   .item-row .icon-btn:disabled { opacity: 0.3; }
   .row.between > :last-child { margin-left: auto; } /* keeps buttons right when the left side is hidden */
   #save-bar { position: sticky; bottom: 0; padding: 12px 0; background: var(--page); }
   dialog { max-height: calc(100dvh - 32px); }
-  dialog:has(#item-fields textarea[rows="14"]) { max-width: 720px; }
 </style>
