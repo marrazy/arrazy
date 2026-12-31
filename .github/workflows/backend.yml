@@ -77,7 +77,8 @@ jobs:
           INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
         run: |
           # Runs on the server as the ubuntu user, so it uses that user's ghcr.io login
-          SCRIPT='cd ~/deploy && docker compose pull backend && docker compose up -d backend && docker image prune -f'
+          # The lock makes the website and the API take turns. Otherwise one's prune can delete what the other is pulling.
+          SCRIPT='cd ~/deploy && exec 9>.deploy.lock && flock -w 60 9 && docker compose pull backend && docker compose up -d backend && docker image prune -f'
           jq -n --arg cmd "runuser -l ubuntu -c \"$SCRIPT\"" '{commands: [$cmd]}' > params.json
 
           COMMAND_ID=$(aws ssm send-command \
